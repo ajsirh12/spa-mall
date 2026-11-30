@@ -1,15 +1,4 @@
-// 브랜드 페이지에서 읽은 카드 글자를 상품 객체로 바꾸는 순수 함수들.
-
-const SALE_FLAGS = /가격인하|기간한정가격|옵션할인/;
-
-/**
- * @param {string | undefined} text 예: "99,900원"
- * @returns {number | null}
- */
-export function parsePrice(text) {
-  const match = /\d[\d,]*/.exec(text ?? "");
-  return match ? Number(match[0].replaceAll(",", "")) : null;
-}
+// 브랜드 상품 목록 API의 항목을 상품 객체로 바꾸는 순수 함수들.
 
 /**
  * @param {{ price: number, originalPrice: number | null }} product
@@ -21,35 +10,45 @@ export function discountPercent(product) {
   return Math.round((1 - price / originalPrice) * 100);
 }
 
-function parseUniqlo(raw, ctx) {
-  const productNo = /\/products\/([A-Z0-9-]+)/i.exec(raw.href)?.[1];
-  const priceText = /[\d,]+\s*원/.exec(raw.label)?.[0];
+const UNIQLO_GENDERS = { MEN: "M", WOMEN: "W", UNISEX: "U" };
+
+function parseUniqlo(item, ctx) {
+  const base = item.prices?.base?.value ?? null;
+  const price = item.prices?.promo?.value ?? base;
+  // 가격을 내린 상품도 base가 이미 내린 가격이라, 인하 전 가격은 알 수 없는 경우가 많다.
+  const originalPrice = base && price && base > price ? base : null;
+  const color = item.representativeColorDisplayCode;
+  const mainImages = item.images?.main ?? {};
   return {
-    productNo,
-    name: raw.imageAlt || raw.label.split(",")[0].trim(),
-    price: parsePrice(priceText),
-    originalPrice: null,
-    onSale: SALE_FLAGS.test(raw.label),
-    gender: /UNISEX/.test(raw.label) ? "U" : ctx.gender,
+    productNo: item.productId,
+    name: item.name,
+    price,
+    originalPrice,
+    onSale: originalPrice !== null || (item.representative?.flags?.priceFlags ?? []).length > 0,
+    gender: UNIQLO_GENDERS[item.genderCategory] ?? ctx.gender,
     soldOut: null,
+    imageUrl: (mainImages[color] ?? Object.values(mainImages)[0])?.image ?? "",
+    url: `https://www.uniqlo.com/kr/ko/products/${item.productId}/${item.priceGroup ?? "00"}?colorDisplayCode=${color}`,
   };
 }
 
 const SPAO_GENDERS = { 우먼: "W", 맨: "M", 공용: "U" };
+const SPAO_IMAGE_BASE = "https://spao-item.elandrs.com/";
 
-function parseSpao(raw, ctx) {
-  const price = parsePrice(/판매가\s*([\d,]+)/.exec(raw.text)?.[1]);
-  const listed = parsePrice(/출시가\s*([\d,]+)/.exec(raw.text)?.[1]);
-  const originalPrice = listed && price && listed > price ? listed : null;
-  const genderWord = /(우먼|맨|공용)\s+[A-Z0-9]/.exec(raw.text)?.[1];
+function parseSpao(item, ctx) {
+  const price = item.sellprice ?? null;
+  const originalPrice = item.orgSellprice > price ? item.orgSellprice : null;
+  const genderWord = (item.itemFlags ?? []).find((flag) => flag in SPAO_GENDERS);
   return {
-    productNo: /itemNo=(\d+)/.exec(raw.href)?.[1],
-    name: raw.name || raw.imageAlt,
+    productNo: item.itemNo,
+    name: item.itemName,
     price,
     originalPrice,
     onSale: originalPrice !== null,
     gender: SPAO_GENDERS[genderWord] ?? ctx.gender,
-    soldOut: /(^|\s)품절(\s|$)/.test(raw.text),
+    soldOut: item.soldOutYn === "Y",
+    imageUrl: item.representImagePath ? `${SPAO_IMAGE_BASE}${item.representImagePath}` : "",
+    url: `https://www.spao.com/i/item?itemNo=${item.itemNo}&lowerVendNo=${item.lowerVendNo ?? ""}`,
   };
 }
 
@@ -57,29 +56,21 @@ const PARSERS = { uniqlo: parseUniqlo, spao: parseSpao };
 
 /**
  * @param {string} brandKey
- * @param {Array<{href: string, label: string, text: string, name: string, imageAlt: string, image: string}>} raws
+ * @param {object[]} items 브랜드 API가 돌려준 상품 항목
  * @param {{ gender: "M" | "W", category: string, now: number }} ctx
  * @returns {object[]} 이름·가격·상품 번호가 모두 있는 상품만, 중복 없이
  */
-export function toProducts(brandKey, raws, ctx) {
+export function toProducts(brandKey, items, ctx) {
   const parse = PARSERS[brandKey];
   if (!parse) throw new Error(`알 수 없는 브랜드: ${brandKey}`);
 
   const byId = new Map();
-  for (const raw of raws) {
-    const { productNo, ...fields } = parse(raw, ctx);
+  for (const item of items) {
+    const { productNo, ...fields } = parse(item, ctx);
     if (!productNo || !fields.name || !fields.price) continue;
     const id = `${brandKey}:${productNo}`;
     if (byId.has(id)) continue;
-    byId.set(id, {
-      id,
-      brand: brandKey,
-      ...fields,
-      imageUrl: raw.image || "",
-      url: raw.href,
-      category: ctx.category,
-      collectedAt: ctx.now,
-    });
+    byId.set(id, { id, brand: brandKey, ...fields, category: ctx.category, collectedAt: ctx.now });
   }
   return [...byId.values()];
 }

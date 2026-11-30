@@ -1,5 +1,5 @@
-// 브랜드와 카테고리 설정. 브랜드를 추가할 때는 이 파일과 parse.js의 PARSERS만 고친다.
-// 주소와 선택자는 2026-11-30에 실제 브라우저로 확인한 값이다.
+// 브랜드와 카테고리 설정. 브랜드를 추가할 때는 이 파일, parse.js의 PARSERS, fetch-items.js의 fetchers를 고친다.
+// 번호는 2026-11-30에 각 브랜드 사이트가 실제로 보내는 요청에서 확인한 값이다.
 
 export const CATEGORIES = [
   { key: "outer", label: "아우터" },
@@ -15,57 +15,48 @@ export const GENDERS = [
   { key: "W", label: "여성" },
 ];
 
-const UNIQLO = "https://www.uniqlo.com/kr/ko";
-const SPAO = "https://www.spao.com/c/ctg?dispCategoryNo=";
+const UNIQLO_MEN = 57893;
+const UNIQLO_WOMEN = 57892;
+const uniqlo = (genderId, classId, categoryId) => ({
+  genderIds: [genderId],
+  classIds: [classId],
+  ...(categoryId ? { categoryIds: [categoryId] } : {}),
+});
 
 export const BRANDS = {
   uniqlo: {
     name: "유니클로",
-    home: `${UNIQLO}/`,
-    // 카드 자체가 링크다. 정가와 품절은 목록에 나오지 않는다.
-    selectors: { tile: "a.product-tile__link", link: null, name: null },
+    home: "https://www.uniqlo.com/kr/ko/",
+    // 목록 API가 품절 여부를 주지 않는다.
     hasSoldOut: false,
-    pages: {
+    // 상품 검색 API에 보내는 조건. 티셔츠와 맨투맨은 같은 분류(상의) 아래의 하위 카테고리다.
+    queries: {
       M: {
-        outer: `${UNIQLO}/men/outerwear`,
-        knit: `${UNIQLO}/men/sweaters-and-knitwear`,
-        sweat: `${UNIQLO}/men/tops/sweatshirts-and-hoodies`,
-        tee: `${UNIQLO}/men/tops/t-shirts`,
-        shirt: `${UNIQLO}/men/shirts-and-polo-shirts`,
-        pants: `${UNIQLO}/men/bottoms`,
+        outer: uniqlo(UNIQLO_MEN, 57966),
+        knit: uniqlo(UNIQLO_MEN, 95355),
+        sweat: uniqlo(UNIQLO_MEN, 57967, 58040),
+        tee: uniqlo(UNIQLO_MEN, 57967, 58039),
+        shirt: uniqlo(UNIQLO_MEN, 95356),
+        pants: uniqlo(UNIQLO_MEN, 57968),
       },
       W: {
-        outer: `${UNIQLO}/women/outerwear`,
-        knit: `${UNIQLO}/women/sweaters-and-knitwear`,
-        sweat: `${UNIQLO}/women/tops/sweatshirts-and-hoodies`,
-        tee: `${UNIQLO}/women/tops/t-shirts`,
-        shirt: `${UNIQLO}/women/shirts-and-blouses`,
-        pants: `${UNIQLO}/women/bottoms`,
+        outer: uniqlo(UNIQLO_WOMEN, 57958),
+        knit: uniqlo(UNIQLO_WOMEN, 95353),
+        sweat: uniqlo(UNIQLO_WOMEN, 57959, 57997),
+        tee: uniqlo(UNIQLO_WOMEN, 57959, 57995),
+        shirt: uniqlo(UNIQLO_WOMEN, 95354),
+        pants: uniqlo(UNIQLO_WOMEN, 57960),
       },
     },
   },
   spao: {
     name: "스파오",
     home: "https://www.spao.com/",
-    selectors: { tile: ".ui_item__inner", link: "a.ui_item__link", name: "p.name" },
     hasSoldOut: true,
-    pages: {
-      M: {
-        outer: `${SPAO}2605000141`,
-        knit: `${SPAO}2605000131`,
-        sweat: `${SPAO}2605000136`,
-        tee: `${SPAO}2605000102`,
-        shirt: `${SPAO}2605000127`,
-        pants: `${SPAO}2605000109`,
-      },
-      W: {
-        outer: `${SPAO}2605000006`,
-        knit: `${SPAO}2605000068`,
-        sweat: `${SPAO}2605000073`,
-        tee: `${SPAO}2605000015`,
-        shirt: `${SPAO}2605000122`,
-        pants: `${SPAO}2605000051`,
-      },
+    // 카테고리 번호(dispMctgNo)
+    queries: {
+      M: { outer: 2605000141, knit: 2605000131, sweat: 2605000136, tee: 2605000102, shirt: 2605000127, pants: 2605000109 },
+      W: { outer: 2605000006, knit: 2605000068, sweat: 2605000073, tee: 2605000015, shirt: 2605000122, pants: 2605000051 },
     },
   },
 };

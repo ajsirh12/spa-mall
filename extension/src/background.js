@@ -1,16 +1,18 @@
-// 수집 진행. 사용자가 "새로고침"을 누를 때만, 한 번에 한 페이지씩 연다.
+// 수집 진행. 사용자가 "새로고침"을 누를 때만 실행한다.
+// 브랜드마다 탭 하나를 뒤에서 열고, 그 안에서 사이트의 상품 목록 API를 불러 받은 뒤 닫는다.
 import { BRANDS, BRAND_KEYS, GENDERS } from "./brands.js";
-import { extractPage } from "./extract-page.js";
+import { fetchBrandItems } from "./fetch-items.js";
 import { toProducts } from "./parse.js";
 import { slotKey, decideSlotUpdate, markMissingWishes } from "./slots.js";
 import { loadAll, updateSlot, saveWishes } from "./store.js";
 
 const PAGE_LOAD_TIMEOUT_MS = 30000;
-const DELAY_BETWEEN_PAGES_MS = 2000;
+const TAB_POLL_INTERVAL_MS = 300;
+const DELAY_BETWEEN_REQUESTS_MS = 700;
 const KEEP_ALIVE_INTERVAL_MS = 20000;
 
 let job = null; // 진행 중인 수집: { category, done, total, current, stopRequested }
-let lastError = null; // 페이지 단위가 아닌, 수집 전체가 멈춘 오류
+let lastError = null; // 브랜드 단위가 아닌, 수집 전체가 멈춘 오류
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const messageOf = (error) => (error instanceof Error ? error.message : String(error));
@@ -24,83 +26,81 @@ function broadcast() {
   chrome.runtime.sendMessage({ type: "status", status: status() }).catch(() => {});
 }
 
-function pagesFor(category) {
-  return BRAND_KEYS.flatMap((brand) =>
-    GENDERS.map(({ key: gender, label }) => ({ brand, gender, label, url: BRANDS[brand].pages[gender]?.[category] })),
-  ).filter((page) => page.url);
+async function openBrandTab(url) {
+  const tab = await chrome.tabs.create({ url, active: false });
+  const deadline = Date.now() + PAGE_LOAD_TIMEOUT_MS;
+  while (Date.now() < deadline) {
+    const current = await chrome.tabs.get(tab.id);
+    if (current.status === "complete") return tab.id;
+    await sleep(TAB_POLL_INTERVAL_MS);
+  }
+  await chrome.tabs.remove(tab.id).catch(() => {});
+  throw new Error("브랜드 사이트가 30초 안에 열리지 않았습니다");
 }
 
-function openAndWait(tabId, url) {
-  return new Promise((resolve, reject) => {
-    const finish = (fn, value) => {
-      clearTimeout(timer);
-      chrome.tabs.onUpdated.removeListener(onUpdated);
-      fn(value);
-    };
-    // 이전 페이지(처음에는 about:blank)의 complete가 늦게 올 수 있어, 새 로딩이 시작된 뒤의 complete만 받는다.
-    let loadingSeen = false;
-    const onUpdated = (id, info) => {
-      if (id !== tabId) return;
-      if (info.status === "loading") loadingSeen = true;
-      if (info.status === "complete" && loadingSeen) finish(resolve);
-    };
-    const timer = setTimeout(() => finish(reject, new Error("페이지가 30초 안에 열리지 않았습니다")), PAGE_LOAD_TIMEOUT_MS);
-    chrome.tabs.onUpdated.addListener(onUpdated);
-    chrome.tabs.update(tabId, { url }).catch((error) => finish(reject, error));
-  });
-}
-
-async function collectPage(tabId, page, category) {
-  await openAndWait(tabId, page.url);
+async function fetchProducts(tabId, brand, gender, category) {
   const [injection] = await chrome.scripting.executeScript({
     target: { tabId },
-    func: extractPage,
-    args: [BRANDS[page.brand].selectors],
+    func: fetchBrandItems,
+    args: [brand, BRANDS[brand].queries[gender][category]],
   });
-  return toProducts(page.brand, injection.result ?? [], { gender: page.gender, category, now: Date.now() });
+  const result = injection?.result;
+  if (!result?.ok) throw new Error(result?.error ?? "응답을 받지 못했습니다");
+  return toProducts(brand, result.items, { gender, category, now: Date.now() });
 }
 
-async function runCollection(category) {
-  const pages = pagesFor(category);
-  job = { category, done: 0, total: pages.length, current: "", stopRequested: false };
-
-  lastError = null;
-  let win;
-  // 한 페이지를 읽는 데 30초 넘게 걸릴 수 있다. 그동안 서비스 워커가 쉬는 것으로 판단되어 종료되지 않게 한다.
-  const keepAlive = setInterval(() => chrome.runtime.getPlatformInfo(), KEEP_ALIVE_INTERVAL_MS);
+async function collectBrand(brand, category) {
+  let tabId = null;
+  let openError;
+  try {
+    tabId = await openBrandTab(BRANDS[brand].home);
+  } catch (caught) {
+    openError = messageOf(caught);
+  }
 
   try {
-    // 가려진 탭에서는 스크롤로 불러오기가 동작하지 않아, 보이는 창을 따로 연다.
-    win = await chrome.windows.create({ url: "about:blank", focused: true, width: 1200, height: 900 });
-    const tabId = win.tabs[0].id;
-
-    for (const page of pages) {
+    for (const { key: gender, label } of GENDERS) {
       if (job.stopRequested) break;
-      job.current = `${BRANDS[page.brand].name} ${page.label}`;
+      job.current = `${BRANDS[brand].name} ${label}`;
       broadcast();
 
       let items = null;
-      let error;
-      try {
-        items = await collectPage(tabId, page, category);
-      } catch (caught) {
-        error = messageOf(caught);
+      let error = openError;
+      if (tabId !== null) {
+        try {
+          items = await fetchProducts(tabId, brand, gender, category);
+        } catch (caught) {
+          error = messageOf(caught);
+        }
       }
-      await updateSlot(slotKey(page.brand, page.gender, category), (prev) => decideSlotUpdate(prev, items, Date.now(), error));
+      await updateSlot(slotKey(brand, gender, category), (prev) => decideSlotUpdate(prev, items, Date.now(), error));
 
       job.done += 1;
       broadcast();
-      if (job.done < pages.length && !job.stopRequested) await sleep(DELAY_BETWEEN_PAGES_MS);
+      await sleep(DELAY_BETWEEN_REQUESTS_MS);
     }
+  } finally {
+    if (tabId !== null) await chrome.tabs.remove(tabId).catch(() => {});
+  }
+}
 
+async function runCollection(category) {
+  job = { category, done: 0, total: BRAND_KEYS.length * GENDERS.length, current: "", stopRequested: false };
+  lastError = null;
+  // 수집 중에 서비스 워커가 쉬는 것으로 판단되어 종료되지 않게 한다.
+  const keepAlive = setInterval(() => chrome.runtime.getPlatformInfo(), KEEP_ALIVE_INTERVAL_MS);
+
+  try {
+    for (const brand of BRAND_KEYS) {
+      if (job.stopRequested) break;
+      await collectBrand(brand, category);
+    }
     const { wishes, slots } = await loadAll();
     await saveWishes(markMissingWishes(wishes, slots));
   } catch (caught) {
     lastError = `수집을 끝내지 못했습니다: ${messageOf(caught)}`;
   } finally {
     clearInterval(keepAlive);
-    // 사용자가 수집 창을 직접 닫았으면 이미 없다.
-    if (win) await chrome.windows.remove(win.id).catch(() => {});
     job = null;
     broadcast();
   }
