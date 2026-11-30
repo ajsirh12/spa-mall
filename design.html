@@ -150,6 +150,7 @@ button { cursor: pointer; }
 
   <div class="filters">
     <div class="chips" id="brands" role="group" aria-label="브랜드"></div>
+    <label class="check"><input type="checkbox" id="onlySale"> 할인 중만</label>
     <label class="check"><input type="checkbox" id="hideOut"> 품절 제외</label>
     <label class="sort" for="sort">정렬
       <select id="sort">
@@ -214,7 +215,7 @@ const ITEMS = [
 ].map((r, i) => ({ id: i, brand: r[0], gender: r[1], cat: r[2], name: r[3], price: r[4], orig: r[5], sw: r[6], out: !!r[7],
   off: Math.round((1 - r[4] / r[5]) * 100) }));
 
-const state = { gender: "all", cat: "knit", brands: new Set(Object.keys(BRANDS)), sort: "low", hideOut: false,
+const state = { gender: "all", cat: "knit", brands: new Set(Object.keys(BRANDS)), sort: "low", hideOut: false, onlySale: false,
   wish: new Set([0, 1, 12]), alerts: new Set() };
 const won = n => n.toLocaleString("ko-KR") + "원";
 const $ = id => document.getElementById(id);
@@ -234,11 +235,11 @@ function renderBrands() {
   }).join("");
 }
 function renderGrid() {
-  const list = ITEMS.filter(it => it.cat === state.cat && genderOk(it) && state.brands.has(it.brand) && !(state.hideOut && it.out));
+  const list = ITEMS.filter(it => it.cat === state.cat && genderOk(it) && state.brands.has(it.brand) && !(state.hideOut && it.out) && !(state.onlySale && it.off <= 0));
   const by = { low: (a, b) => a.price - b.price, high: (a, b) => b.price - a.price, off: (a, b) => b.off - a.off || a.price - b.price };
   list.sort(by[state.sort]);
   $("count").textContent = `${CATS[state.cat]} · 상품 ${list.length}개`;
-  if (!list.length) { $("grid").innerHTML = `<li class="empty" style="grid-column:1/-1">조건에 맞는 상품이 없습니다. 브랜드 선택을 늘리거나 품절 제외를 꺼 보세요.</li>`; return; }
+  if (!list.length) { $("grid").innerHTML = `<li class="empty" style="grid-column:1/-1">조건에 맞는 상품이 없습니다. 브랜드 선택을 늘리거나 할인 중만·품절 제외를 꺼 보세요.</li>`; return; }
   $("grid").innerHTML = list.map(it => `
     <li class="item${it.out ? " item--out" : ""}">
       <div class="thumb" style="--sw:${it.sw}">
@@ -286,6 +287,7 @@ $("gender").addEventListener("click", e => {
 $("cats").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; state.cat = b.dataset.v; render(); });
 $("brands").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; toggle(state.brands, b.dataset.v); render(); });
 $("sort").addEventListener("change", e => { state.sort = e.target.value; renderGrid(); });
+$("onlySale").addEventListener("change", e => { state.onlySale = e.target.checked; renderGrid(); });
 $("hideOut").addEventListener("change", e => { state.hideOut = e.target.checked; renderGrid(); });
 $("grid").addEventListener("click", e => {
   const w = e.target.closest("[data-wish]"), a = e.target.closest("[data-alert]");
