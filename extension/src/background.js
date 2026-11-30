@@ -1,6 +1,6 @@
 // 수집 진행. 사용자가 "새로고침"을 누를 때만 실행한다.
 // 브랜드마다 탭 하나를 뒤에서 열고, 그 안에서 사이트의 상품 목록 API를 불러 받은 뒤 닫는다.
-import { BRANDS, BRAND_KEYS, GENDERS } from "./brands.js";
+import { BRANDS, BRAND_KEYS, CATEGORIES, GENDERS } from "./brands.js";
 import { fetchBrandItems } from "./fetch-items.js";
 import { toProducts } from "./parse.js";
 import { slotKey, decideSlotUpdate, markMissingWishes } from "./slots.js";
@@ -11,14 +11,19 @@ const TAB_POLL_INTERVAL_MS = 300;
 const DELAY_BETWEEN_REQUESTS_MS = 700;
 const KEEP_ALIVE_INTERVAL_MS = 20000;
 
-let job = null; // 진행 중인 수집: { category, done, total, current, stopRequested }
+// 새로고침 한 번에 브랜드마다 받는 목록: 모든 카테고리 × 남성·여성
+const TARGETS = CATEGORIES.flatMap((category) =>
+  GENDERS.map((gender) => ({ gender: gender.key, category: category.key, label: `${category.label} ${gender.label}` })),
+);
+
+let job = null; // 진행 중인 수집: { done, total, current, stopRequested }
 let lastError = null; // 브랜드 단위가 아닌, 수집 전체가 멈춘 오류
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const messageOf = (error) => (error instanceof Error ? error.message : String(error));
 
 function status() {
-  return job ? { running: true, category: job.category, done: job.done, total: job.total, current: job.current } : { running: false, error: lastError };
+  return job ? { running: true, done: job.done, total: job.total, current: job.current } : { running: false, error: lastError };
 }
 
 function broadcast() {
@@ -49,7 +54,7 @@ async function fetchProducts(tabId, brand, gender, category) {
   return toProducts(brand, result.items, { gender, category, now: Date.now() });
 }
 
-async function collectBrand(brand, category) {
+async function collectBrand(brand) {
   let tabId = null;
   let openError;
   try {
@@ -59,7 +64,7 @@ async function collectBrand(brand, category) {
   }
 
   try {
-    for (const { key: gender, label } of GENDERS) {
+    for (const { gender, category, label } of TARGETS) {
       if (job.stopRequested) break;
       job.current = `${BRANDS[brand].name} ${label}`;
       broadcast();
@@ -84,8 +89,8 @@ async function collectBrand(brand, category) {
   }
 }
 
-async function runCollection(category) {
-  job = { category, done: 0, total: BRAND_KEYS.length * GENDERS.length, current: "", stopRequested: false };
+async function runCollection() {
+  job = { done: 0, total: BRAND_KEYS.length * TARGETS.length, current: "", stopRequested: false };
   lastError = null;
   // 수집 중에 서비스 워커가 쉬는 것으로 판단되어 종료되지 않게 한다.
   const keepAlive = setInterval(() => chrome.runtime.getPlatformInfo(), KEEP_ALIVE_INTERVAL_MS);
@@ -93,7 +98,7 @@ async function runCollection(category) {
   try {
     for (const brand of BRAND_KEYS) {
       if (job.stopRequested) break;
-      await collectBrand(brand, category);
+      await collectBrand(brand);
     }
     const { wishes, slots } = await loadAll();
     await saveWishes(markMissingWishes(wishes, slots));
@@ -108,7 +113,7 @@ async function runCollection(category) {
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   if (message.type === "collect") {
-    if (!job) runCollection(message.category); // 오류는 runCollection 안에서 lastError로 기록한다
+    if (!job) runCollection(); // 오류는 runCollection 안에서 lastError로 기록한다
     sendResponse(status());
   } else if (message.type === "stop") {
     if (job) job.stopRequested = true;

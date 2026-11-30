@@ -90,8 +90,8 @@ function cardHtml(p) {
 }
 
 function emptyMessage() {
-  if (Object.keys(state.slots).length === 0) return "아직 수집한 상품이 없습니다. 오른쪽 위 새로고침을 누르면 이 카테고리의 브랜드 페이지를 열어 상품을 모읍니다.";
-  if (categoryProducts().length === 0) return "이 카테고리는 아직 수집하지 않았습니다. 새로고침을 눌러 주세요.";
+  if (Object.keys(state.slots).length === 0) return "아직 수집한 상품이 없습니다. 오른쪽 위 새로고침을 누르면 브랜드별로 모든 카테고리의 상품을 모읍니다.";
+  if (categoryProducts().length === 0) return "이 카테고리에는 수집된 상품이 없습니다. 위의 브랜드별 수집 상태를 확인하고 새로고침을 눌러 주세요.";
   return "조건에 맞는 상품이 없습니다. 브랜드 선택을 늘리거나, 가격 범위를 넓히거나, 할인 중만·품절 제외를 꺼 보세요.";
 }
 
@@ -135,7 +135,7 @@ function renderSync() {
   if (run.running) {
     $("syncText").textContent = `수집 중 ${run.done}/${run.total}${run.current ? ` · ${run.current}` : ""}`;
   } else {
-    $("syncText").textContent = run.error ?? "새로고침은 지금 보는 카테고리만 수집합니다";
+    $("syncText").textContent = run.error ?? "새로고침은 모든 카테고리를 한 번에 수집합니다";
   }
 }
 
@@ -181,7 +181,7 @@ function bindEvents() {
     if (remove) toggleWish(remove.dataset.unwish);
   });
   $("refresh").addEventListener("click", async () => {
-    state.run = await askBackground({ type: "collect", category: state.prefs.category });
+    state.run = await askBackground({ type: "collect" });
     renderSync();
   });
   $("stop").addEventListener("click", () => chrome.runtime.sendMessage({ type: "stop" }));
