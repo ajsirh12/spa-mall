@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SPA 모아보기</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
+  <link rel="stylesheet" href="mall.css">
+</head>
+<body>
+  <header class="top">
+    <div class="wrap">
+      <div class="top__row">
+        <h1 class="logo">SPA <span>모아보기</span></h1>
+        <div class="seg" id="gender" role="group" aria-label="성별">
+          <button type="button" data-v="all">전체</button>
+          <button type="button" data-v="M">남성</button>
+          <button type="button" data-v="W">여성</button>
+        </div>
+        <div class="sync">
+          <span id="syncText"></span>
+          <button type="button" class="btn btn--ghost" id="stop" hidden>중단</button>
+          <button type="button" class="btn" id="refresh">새로고침</button>
+        </div>
+      </div>
+      <nav class="cats" id="cats" aria-label="카테고리"></nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <ul class="status" id="status" aria-label="브랜드별 수집 상태"></ul>
+
+    <div class="filters">
+      <div class="chips" id="brands" role="group" aria-label="브랜드"></div>
+      <div class="range" role="group" aria-label="가격 범위">
+        가격
+        <input type="number" id="minPrice" min="0" step="1000" inputmode="numeric" placeholder="최소" aria-label="최소 가격(원)">
+        ~
+        <input type="number" id="maxPrice" min="0" step="1000" inputmode="numeric" placeholder="최대" aria-label="최대 가격(원)">
+        원
+      </div>
+      <label class="check"><input type="checkbox" id="onlySale"> 할인 중만</label>
+      <label class="check"><input type="checkbox" id="hideSoldOut"> 품절 제외</label>
+      <label class="sort" for="sort">정렬
+        <select id="sort">
+          <option value="low">낮은 가격순</option>
+          <option value="high">높은 가격순</option>
+          <option value="off">할인율순</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="main">
+      <section aria-label="상품 목록">
+        <p class="count" id="count"></p>
+        <ul class="grid" id="grid"></ul>
+      </section>
+      <aside class="wish" id="wish" aria-label="찜한 상품"></aside>
+    </div>
+  </main>
+
+  <script type="module" src="mall.js"></script>
+</body>
+</html>

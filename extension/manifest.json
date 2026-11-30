@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "SPA 모아보기",
+  "version": "0.1.0",
+  "description": "여러 SPA 브랜드 상품을 카테고리별로 한 화면에 모아 봅니다. 개인용.",
+  "permissions": ["storage", "scripting"],
+  "host_permissions": ["https://www.uniqlo.com/*", "https://www.spao.com/*"],
+  "background": { "service_worker": "src/background.js", "type": "module" },
+  "action": { "default_title": "SPA 모아보기 열기" }
+}

@@ -1,0 +1,220 @@
+import { BRANDS, BRAND_KEYS, CATEGORIES, GENDERS } from "./src/brands.js";
+import { flattenCategory, filterProducts, sortProducts, countByBrand, groupWishlist } from "./src/catalog.js";
+import { discountPercent } from "./src/parse.js";
+import { slotKey } from "./src/slots.js";
+import { loadAll, saveWishes, savePrefs } from "./src/store.js";
+
+const DEFAULT_PREFS = {
+  gender: "all", category: "knit", brands: BRAND_KEYS, sort: "low",
+  hideSoldOut: false, onlySale: false, minPrice: null, maxPrice: null,
+};
+const GENDER_LABELS = { M: "남성", W: "여성", U: "공용" };
+
+const state = { slots: {}, wishes: {}, prefs: DEFAULT_PREFS, run: { running: false } };
+
+const $ = (id) => document.getElementById(id);
+const won = (n) => `${n.toLocaleString("ko-KR")}원`;
+const when = (at) => new Date(at).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
+const brandDot = (key) => `<span class="dot" style="--c:var(--b-${key})"></span>`;
+
+// 수집한 글자는 브랜드 사이트에서 온 것이라 그대로 HTML에 넣지 않는다.
+const ESCAPES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+const esc = (text) => String(text ?? "").replace(/[&<>"']/g, (ch) => ESCAPES[ch]);
+const safeUrl = (url) => (/^https:\/\//.test(url ?? "") ? esc(url) : "#");
+
+// 백그라운드가 응답하지 못해도 이미 저장된 상품은 볼 수 있어야 한다.
+function askBackground(message) {
+  return chrome.runtime.sendMessage(message).catch(() => ({ running: false, error: "수집 기능에 연결하지 못했습니다. 확장 프로그램을 다시 불러와 주세요." }));
+}
+
+function setPrefs(patch) {
+  state.prefs = { ...state.prefs, ...patch };
+  savePrefs(state.prefs);
+}
+
+function categoryProducts(category = state.prefs.category) {
+  return flattenCategory(state.slots, category);
+}
+
+function renderGender() {
+  for (const button of $("gender").children) button.setAttribute("aria-pressed", button.dataset.v === state.prefs.gender);
+}
+
+function renderCats() {
+  const anyBrand = { ...state.prefs, brands: BRAND_KEYS, minPrice: null, maxPrice: null, onlySale: false, hideSoldOut: false };
+  $("cats").innerHTML = CATEGORIES.map(({ key, label }) => {
+    const count = filterProducts(categoryProducts(key), anyBrand).length;
+    return `<button type="button" data-v="${key}" aria-pressed="${state.prefs.category === key}">${label}<span class="n">${count}</span></button>`;
+  }).join("");
+}
+
+function slotSummary(brandKey, gender) {
+  const slot = state.slots[slotKey(brandKey, gender.key, state.prefs.category)];
+  if (!slot) return `${gender.label} 수집 전`;
+  if (!slot.ok) return `<span class="fail">${gender.label} 실패: ${esc(slot.error)} (이전 ${slot.items.length}개 유지)</span>`;
+  return `${gender.label} ${slot.count}개 · ${when(slot.at)}`;
+}
+
+function renderStatus() {
+  $("status").innerHTML = BRAND_KEYS.map((key) => {
+    const parts = GENDERS.map((gender) => slotSummary(key, gender)).join(" / ");
+    const note = BRANDS[key].hasSoldOut ? "" : " / 품절 정보 없음";
+    return `<li>${brandDot(key)}<b>${BRANDS[key].name}</b> ${parts}${note}</li>`;
+  }).join("");
+}
+
+function renderBrands() {
+  const counts = countByBrand(filterProducts(categoryProducts(), { ...state.prefs, brands: BRAND_KEYS }));
+  $("brands").innerHTML = BRAND_KEYS.map((key) =>
+    `<button type="button" class="chip" data-v="${key}" aria-pressed="${state.prefs.brands.includes(key)}">${brandDot(key)}${BRANDS[key].name}<span class="n">${counts[key] ?? 0}</span></button>`,
+  ).join("");
+}
+
+function cardHtml(p) {
+  const percent = discountPercent(p);
+  const badge = percent > 0 ? `-${percent}%` : p.onSale ? "할인" : "";
+  const wished = Boolean(state.wishes[p.id]);
+  return `
+    <li class="item${p.soldOut ? " item--out" : ""}">
+      <div class="thumb">
+        <img src="${safeUrl(p.imageUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer">
+        ${badge ? `<span class="thumb__off">${badge}</span>` : ""}
+        <span class="thumb__tag">${GENDER_LABELS[p.gender] ?? ""}</span>
+        <button type="button" class="heart" data-wish="${esc(p.id)}" aria-pressed="${wished}" aria-label="${esc(p.name)} 찜하기">${wished ? "♥" : "♡"}</button>
+      </div>
+      <div class="brand">${brandDot(p.brand)}${BRANDS[p.brand].name}</div>
+      <p class="name"><a href="${safeUrl(p.url)}" target="_blank" rel="noopener noreferrer">${esc(p.name)}</a></p>
+      <div class="price"><b>${won(p.price)}</b>${percent > 0 ? `<s>${won(p.originalPrice)}</s>` : ""}</div>
+      ${p.soldOut ? `<div class="out">품절</div>` : ""}
+    </li>`;
+}
+
+function emptyMessage() {
+  if (Object.keys(state.slots).length === 0) return "아직 수집한 상품이 없습니다. 오른쪽 위 새로고침을 누르면 이 카테고리의 브랜드 페이지를 열어 상품을 모읍니다.";
+  if (categoryProducts().length === 0) return "이 카테고리는 아직 수집하지 않았습니다. 새로고침을 눌러 주세요.";
+  return "조건에 맞는 상품이 없습니다. 브랜드 선택을 늘리거나, 가격 범위를 넓히거나, 할인 중만·품절 제외를 꺼 보세요.";
+}
+
+function renderGrid() {
+  const list = sortProducts(filterProducts(categoryProducts(), state.prefs), state.prefs.sort);
+  const label = CATEGORIES.find((c) => c.key === state.prefs.category).label;
+  $("count").textContent = `${label} · 상품 ${list.length}개`;
+  $("grid").innerHTML = list.length ? list.map(cardHtml).join("") : `<li class="empty">${emptyMessage()}</li>`;
+}
+
+function wishRowHtml(item) {
+  return `<div class="wrow">
+    <a href="${safeUrl(item.url)}" target="_blank" rel="noopener noreferrer">${esc(item.name)}</a>
+    ${item.missing ? `<span class="gone">판매 종료 추정</span>` : ""}
+    <span class="won">${won(item.price)}</span>
+    <button type="button" data-unwish="${esc(item.id)}" aria-label="${esc(item.name)} 찜 해제">×</button>
+  </div>`;
+}
+
+function renderWish() {
+  const items = Object.values(state.wishes);
+  const { groups, total } = groupWishlist(items, BRAND_KEYS);
+  const head = `<h2>찜한 상품 <span>${items.length}개</span></h2>`;
+  if (!items.length) {
+    $("wish").innerHTML = `${head}<p class="wish__hint">상품의 ♡를 누르면 여기에 브랜드별로 모입니다. 결제는 각 브랜드 사이트에서 합니다.</p>`;
+    return;
+  }
+  const body = groups.map(({ brand, items: groupItems, subtotal }) => `
+    <div class="wgroup">
+      <div class="wgroup__head">${brandDot(brand)}${BRANDS[brand].name}<span class="wgroup__sum">${won(subtotal)}</span></div>
+      ${groupItems.map(wishRowHtml).join("")}
+      <a href="${BRANDS[brand].home}" target="_blank" rel="noopener noreferrer">${BRANDS[brand].name} 사이트로 가기 →</a>
+    </div>`).join("");
+  $("wish").innerHTML = `${head}${body}<div class="wish__total"><span>합계</span><span>${won(total)}</span></div>`;
+}
+
+function renderSync() {
+  const { run } = state;
+  $("refresh").disabled = run.running;
+  $("stop").hidden = !run.running;
+  if (run.running) {
+    $("syncText").textContent = `수집 중 ${run.done}/${run.total}${run.current ? ` · ${run.current}` : ""}`;
+  } else {
+    $("syncText").textContent = run.error ?? "새로고침은 지금 보는 카테고리만 수집합니다";
+  }
+}
+
+function render() {
+  renderGender(); renderCats(); renderStatus(); renderBrands(); renderGrid(); renderWish(); renderSync();
+}
+
+function toggleWish(id) {
+  const { [id]: existing, ...rest } = state.wishes;
+  const product = categoryProducts().find((p) => p.id === id);
+  state.wishes = existing ? rest : product ? { ...state.wishes, [id]: product } : state.wishes;
+  saveWishes(state.wishes);
+  renderGrid(); renderWish();
+}
+
+function priceOf(input) {
+  const value = input.value === "" ? NaN : Number(input.value);
+  return Number.isFinite(value) && value >= 0 ? value : null;
+}
+
+function bindEvents() {
+  const onPick = (id, handler) => $(id).addEventListener("click", (event) => {
+    const button = event.target.closest("button[data-v]");
+    if (button) { handler(button.dataset.v); render(); }
+  });
+  onPick("gender", (gender) => setPrefs({ gender }));
+  onPick("cats", (category) => setPrefs({ category }));
+  onPick("brands", (key) => {
+    const { brands } = state.prefs;
+    setPrefs({ brands: brands.includes(key) ? brands.filter((b) => b !== key) : [...brands, key] });
+  });
+  $("sort").addEventListener("change", (e) => { setPrefs({ sort: e.target.value }); renderGrid(); });
+  $("onlySale").addEventListener("change", (e) => { setPrefs({ onlySale: e.target.checked }); renderBrands(); renderGrid(); });
+  $("hideSoldOut").addEventListener("change", (e) => { setPrefs({ hideSoldOut: e.target.checked }); renderBrands(); renderGrid(); });
+  $("minPrice").addEventListener("input", (e) => { setPrefs({ minPrice: priceOf(e.target) }); renderBrands(); renderGrid(); });
+  $("maxPrice").addEventListener("input", (e) => { setPrefs({ maxPrice: priceOf(e.target) }); renderBrands(); renderGrid(); });
+  $("grid").addEventListener("click", (e) => {
+    const heart = e.target.closest("[data-wish]");
+    if (heart) toggleWish(heart.dataset.wish);
+  });
+  $("wish").addEventListener("click", (e) => {
+    const remove = e.target.closest("[data-unwish]");
+    if (remove) toggleWish(remove.dataset.unwish);
+  });
+  $("refresh").addEventListener("click", async () => {
+    state.run = await askBackground({ type: "collect", category: state.prefs.category });
+    renderSync();
+  });
+  $("stop").addEventListener("click", () => chrome.runtime.sendMessage({ type: "stop" }));
+}
+
+function syncInputs() {
+  const { prefs } = state;
+  $("sort").value = prefs.sort;
+  $("onlySale").checked = prefs.onlySale;
+  $("hideSoldOut").checked = prefs.hideSoldOut;
+  $("minPrice").value = prefs.minPrice ?? "";
+  $("maxPrice").value = prefs.maxPrice ?? "";
+}
+
+async function init() {
+  const stored = await loadAll();
+  state.slots = stored.slots;
+  state.wishes = stored.wishes;
+  state.prefs = { ...DEFAULT_PREFS, ...stored.prefs };
+  state.run = await askBackground({ type: "getStatus" });
+
+  chrome.storage.onChanged.addListener((changes) => {
+    if (changes.slots) state.slots = changes.slots.newValue ?? {};
+    if (changes.wishes) state.wishes = changes.wishes.newValue ?? {};
+    if (changes.slots || changes.wishes) render();
+  });
+  chrome.runtime.onMessage.addListener((message) => {
+    if (message.type === "status") { state.run = message.status; renderSync(); }
+  });
+
+  bindEvents();
+  syncInputs();
+  render();
+}
+
+init();
