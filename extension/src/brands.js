@@ -1,5 +1,5 @@
 // 브랜드와 카테고리 설정. 브랜드를 추가할 때는 이 파일, parse.js의 PARSERS, fetch-items.js의 fetchers를 고친다.
-// 번호는 2026-11-30에 각 브랜드 사이트가 실제로 보내는 요청에서 확인한 값이다.
+// 유니클로·스파오 번호는 2026-11-30에 각 브랜드 사이트가 실제로 보내는 요청에서 확인한 값이다.
 
 export const CATEGORIES = [
   { key: "outer", label: "아우터" },
@@ -57,6 +57,79 @@ export const BRANDS = {
     queries: {
       M: { outer: 2605000141, knit: 2605000131, sweat: 2605000136, tee: 2605000102, shirt: 2605000127, pants: 2605000109 },
       W: { outer: 2605000006, knit: 2605000068, sweat: 2605000073, tee: 2605000015, shirt: 2605000122, pants: 2605000051 },
+    },
+  },
+  // 아래 세 브랜드의 번호는 2026-12-01에 확인했다. 한 카테고리에 사이트의 목록 여러 개를 합친다.
+  topten: {
+    name: "탑텐",
+    home: "https://display-topten10.goodwearmall.com/category/main/SSMA41",
+    hasSoldOut: true,
+    // 카테고리 코드(categoryCd). SSMA42가 남성, SSMA41이 여성이다.
+    queries: {
+      M: {
+        outer: ["SSMA42A05", "SSMA42A06"],
+        knit: ["SSMA42A02"],
+        sweat: ["SSMA42A01A04", "SSMA42A01A05"],
+        tee: ["SSMA42A01A01", "SSMA42A01A02", "SSMA42A01A03"],
+        shirt: ["SSMA42A04"],
+        pants: ["SSMA42A07", "SSMA42A13A03", "SSMA42A24"],
+      },
+      W: {
+        outer: ["SSMA41A04"],
+        knit: ["SSMA41A02"],
+        sweat: ["SSMA41A01A04", "SSMA41A01A05"],
+        tee: ["SSMA41A01A01", "SSMA41A01A02", "SSMA41A01A03"],
+        shirt: ["SSMA41A03"],
+        pants: ["SSMA41A06", "SSMA41A13A03", "SSMA41A24"],
+      },
+    },
+  },
+  zara: {
+    name: "자라",
+    home: "https://www.zara.com/kr/",
+    hasSoldOut: true,
+    // 카테고리 번호. 각 카테고리의 "모두 보기" 목록이다.
+    queries: {
+      M: {
+        outer: [2536906, 2618122, 2606109, 2436311],
+        knit: [2432265],
+        sweat: [2731450],
+        tee: [2432042, 2436920],
+        shirt: [2431994],
+        pants: [2432096, 2432131],
+      },
+      W: {
+        outer: [2417772, 2419032, 2419045, 2420942],
+        knit: [2420306],
+        sweat: [2467842],
+        tee: [2420417],
+        shirt: [2420369],
+        pants: [2420795, 2419185],
+      },
+    },
+  },
+  hm: {
+    name: "H&M",
+    home: "https://www2.hm.com/ko_kr/index.html",
+    hasSoldOut: true,
+    // 목록 페이지 경로(pageId)
+    queries: {
+      M: {
+        outer: ["/men/shop-by-product/jackets-and-coats", "/men/shop-by-product/blazers-and-suits"],
+        knit: ["/men/shop-by-product/cardigans-and-jumpers"],
+        sweat: ["/men/shop-by-product/hoodies-and-sweatshirts"],
+        tee: ["/men/shop-by-product/t-shirts-and-tanks"],
+        shirt: ["/men/shop-by-product/shirts"],
+        pants: ["/men/shop-by-product/trousers", "/men/shop-by-product/jeans"],
+      },
+      W: {
+        outer: ["/ladies/shop-by-product/jackets-and-coats", "/ladies/shop-by-product/blazers-and-waistcoats"],
+        knit: ["/ladies/shop-by-product/cardigans-and-jumpers"],
+        sweat: ["/ladies/shop-by-product/hoodies-sweatshirts"],
+        tee: ["/ladies/shop-by-product/tops/t-shirts"],
+        shirt: ["/ladies/shop-by-product/shirts-and-blouses"],
+        pants: ["/ladies/shop-by-product/trousers", "/ladies/shop-by-product/jeans"],
+      },
     },
   },
 };

@@ -2,12 +2,14 @@
  * 브랜드 사이트의 탭 안에서 실행된다. 사이트가 상품 목록을 그릴 때 쓰는 자체 API를 같은 방식으로 부른다.
  * chrome.scripting으로 주입되므로 바깥 변수나 import를 쓰지 않고 이 함수 하나로 완결되어야 한다.
  *
- * @param {"uniqlo" | "spao"} brand
- * @param {object | number} query 유니클로는 { genderIds, classIds, categoryIds? }, 스파오는 카테고리 번호
+ * @param {"uniqlo" | "spao" | "topten" | "zara" | "hm"} brand
+ * @param {object | number | Array<string | number>} query 유니클로는 { genderIds, classIds, categoryIds? },
+ *   스파오는 카테고리 번호, 탑텐·자라·H&M은 카테고리 코드 목록(여러 목록을 합쳐 한 카테고리로 본다)
  * @returns {Promise<{ ok: true, items: object[] } | { ok: false, error: string }>}
  */
 export async function fetchBrandItems(brand, query) {
   const PAGE_SIZE = 100;
+  const HM_PAGE_SIZE = 72; // H&M API가 허용하는 최대값
   const MAX_PAGES = 20;
   const PAUSE_BETWEEN_PAGES_MS = 300;
 
@@ -18,24 +20,49 @@ export async function fetchBrandItems(brand, query) {
     return response.json();
   };
 
-  // 한 쪽을 받아 { items, done }을 돌려준다. offset은 지금까지 받은 개수, page는 0부터.
+  // 목록 하나의 한 쪽을 받아 { items, done }을 돌려준다. offset은 그 목록에서 지금까지 받은 개수, page는 0부터.
   const fetchers = {
-    uniqlo: async (offset) => {
+    uniqlo: async (target, offset) => {
       const json = await getJson("/kr/api/commerce/v5/ko/products/search?httpFailure=true", {
         method: "POST",
         headers: { "content-type": "application/json", accept: "application/json", "x-fr-clientid": "uq.kr.web-spa" },
-        body: JSON.stringify({ ...query, offset, limit: PAGE_SIZE }),
+        body: JSON.stringify({ ...target, offset, limit: PAGE_SIZE }),
       });
       const items = json.result?.items ?? [];
       return { items, done: offset + items.length >= (json.result?.pagination?.total ?? 0) };
     },
-    spao: async (_offset, page) => {
+    spao: async (target, _offset, page) => {
       const json = await getJson(
-        `/v1/search/leaf/cate/item/api?dispMctgNo=${query}&page=${page + 1}&size=${PAGE_SIZE}&infinity=true`,
+        `/v1/search/leaf/cate/item/api?dispMctgNo=${target}&page=${page + 1}&size=${PAGE_SIZE}&infinity=true`,
         { headers: { accept: "application/json" } },
       );
       const items = json.data?.srchOutCome?.item?.list ?? [];
       return { items, done: items.length < PAGE_SIZE };
+    },
+    topten: async (target, offset, page) => {
+      const json = await getJson(
+        `/api/category/products?categoryCd=${target}&categoryType=GENERAL&godDspUnitCd=GOD_COLOR&outlet=false&pageNo=${page + 1}&polhamShop=false&selectShop=false&sort=BST&strategy=false`,
+        { headers: { accept: "application/json" } },
+      );
+      const items = json.documents ?? [];
+      return { items, done: offset + items.length >= (json.totalSize ?? 0) };
+    },
+    // 자라는 카테고리 전체를 한 번에 준다.
+    zara: async (target) => {
+      const json = await getJson(`/kr/ko/category/${target}/products?ajax=true`, { headers: { accept: "application/json" } });
+      const items = (json.productGroups ?? [])
+        .flatMap((group) => group.elements ?? [])
+        .flatMap((element) => element.commercialComponents ?? [])
+        .filter((component) => component.type === "Product");
+      return { items, done: true };
+    },
+    hm: async (target, _offset, page) => {
+      const json = await getJson(
+        `https://api.hm.com/search-services/v1/ko_kr/listing/resultpage?pageSource=PLP&sort=RELEVANCE&touchPoint=DESKTOP&skipStockCheck=false&categoryId=x&pageId=${target}&page=${page + 1}&page-size=${HM_PAGE_SIZE}`,
+        { headers: { accept: "application/json" } },
+      );
+      const items = json.plpList?.productList ?? [];
+      return { items, done: page + 1 >= (json.pagination?.totalPages ?? 0) };
     },
   };
 
@@ -44,10 +71,15 @@ export async function fetchBrandItems(brand, query) {
     if (!fetchPage) throw new Error(`알 수 없는 브랜드: ${brand}`);
 
     const all = [];
-    for (let page = 0; page < MAX_PAGES; page++) {
-      const { items, done } = await fetchPage(all.length, page);
-      all.push(...items);
-      if (done || items.length === 0) break;
+    for (const target of Array.isArray(query) ? query : [query]) {
+      let received = 0;
+      for (let page = 0; page < MAX_PAGES; page++) {
+        const { items, done } = await fetchPage(target, received, page);
+        all.push(...items);
+        received += items.length;
+        if (done || items.length === 0) break;
+        await sleep(PAUSE_BETWEEN_PAGES_MS);
+      }
       await sleep(PAUSE_BETWEEN_PAGES_MS);
     }
     return { ok: true, items: all };

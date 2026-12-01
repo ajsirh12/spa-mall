@@ -52,7 +52,77 @@ function parseSpao(item, ctx) {
   };
 }
 
-const PARSERS = { uniqlo: parseUniqlo, spao: parseSpao };
+const TOPTEN_IMAGE_BASE = "https://img.goodwearmall.com";
+
+function parseTopten(item, ctx) {
+  const price = item.LAST_SALE_PRC ?? null;
+  const originalPrice = item.CVR_PRC > price ? item.CVR_PRC : null;
+  return {
+    productNo: item.GOD_NO,
+    name: item.GOD_NM,
+    price,
+    originalPrice,
+    onSale: originalPrice !== null,
+    gender: ctx.gender,
+    soldOut: item.SOLDOUT_YN === "Y",
+    imageUrl: item.IMG_URL ? `${TOPTEN_IMAGE_BASE}${item.IMG_URL}` : "",
+    url: `https://topten10.goodwearmall.com/product/${item.GOD_NO}/detail`,
+  };
+}
+
+// 탑텐 목록은 색상마다 항목이 따로 온다. 같은 이름은 하나만 남기고, 살 수 있는 색상을 우선한다.
+function onePerToptenName(items) {
+  const byName = new Map();
+  for (const item of items) {
+    const kept = byName.get(item.GOD_NM);
+    if (!kept || (kept.SOLDOUT_YN === "Y" && item.SOLDOUT_YN !== "Y")) byName.set(item.GOD_NM, item);
+  }
+  return [...byName.values()];
+}
+
+const ZARA_GENDERS = { WOMAN: "W", MAN: "M" };
+const ZARA_IMAGE_WIDTH = "400";
+
+function parseZara(item, ctx) {
+  const price = item.price ?? null;
+  const originalPrice = item.oldPrice > price ? item.oldPrice : null;
+  const image = item.detail?.colors?.[0]?.xmedia?.find((media) => media.url)?.url;
+  const seo = item.seo;
+  return {
+    productNo: item.id,
+    name: item.name,
+    price,
+    originalPrice,
+    onSale: originalPrice !== null,
+    gender: ZARA_GENDERS[item.sectionName] ?? ctx.gender,
+    soldOut: item.availability === "out_of_stock",
+    imageUrl: image ? image.replace("{width}", ZARA_IMAGE_WIDTH) : "",
+    url: seo ? `https://www.zara.com/kr/ko/${seo.keyword}-p${seo.seoProductId}.html?v1=${seo.discernProductId}` : "",
+  };
+}
+
+function parseHm(item, ctx) {
+  const amounts = (item.prices ?? []).map((entry) => entry.price).filter(Boolean);
+  const price = amounts.length ? Math.min(...amounts) : null;
+  const regular = item.prices?.find((entry) => entry.priceType === "whitePrice")?.price;
+  const originalPrice = regular > price ? regular : null;
+  const stockState = item.availability?.stockState;
+  return {
+    productNo: item.id,
+    name: item.productName,
+    price,
+    originalPrice,
+    onSale: originalPrice !== null,
+    gender: ctx.gender,
+    soldOut: stockState ? stockState !== "Available" : null,
+    imageUrl: item.modelImage ?? item.productImage ?? "",
+    url: item.url ? `https://www2.hm.com${item.url}` : "",
+  };
+}
+
+const PARSERS = { uniqlo: parseUniqlo, spao: parseSpao, topten: parseTopten, zara: parseZara, hm: parseHm };
+// 상품으로 바꾸기 전에 항목을 추려야 하는 브랜드
+const PREPARERS = { topten: onePerToptenName };
 
 /**
  * @param {string} brandKey
@@ -65,7 +135,7 @@ export function toProducts(brandKey, items, ctx) {
   if (!parse) throw new Error(`알 수 없는 브랜드: ${brandKey}`);
 
   const byId = new Map();
-  for (const item of items) {
+  for (const item of PREPARERS[brandKey]?.(items) ?? items) {
     const { productNo, ...fields } = parse(item, ctx);
     if (!productNo || !fields.name || !fields.price) continue;
     const id = `${brandKey}:${productNo}`;

@@ -102,6 +102,123 @@ test("스파오의 공용·맨 표시와 품절을 읽고, 할인이 없으면 �
   assert.equal(n.gender, "W", "표시가 없으면 요청한 성별로 본다");
 });
 
+// 아래 세 입력은 2026-12-01에 실제 브랜드 API 응답에서 본 모양이다(쓰는 항목만 남김).
+const toptenItem = {
+  GOD_NO: "MSG4TC2404BK",
+  GOD_NM: "여성) 플러피플리스 하이넥 집업",
+  CVR_PRC: 39900,
+  LAST_SALE_PRC: 19900,
+  SOLDOUT_YN: "N",
+  IMG_URL: "/goods/MSG4TC/MSG4TC2404BK_M.jpg",
+};
+const zaraItem = {
+  id: 561261123,
+  type: "Product",
+  name: "솔라 이클립스 티셔츠",
+  price: 29900,
+  oldPrice: 49900,
+  sectionName: "WOMAN",
+  availability: "in_stock",
+  detail: { colors: [{ xmedia: [{ url: "https://static.zara.net/assets/a1/a1.jpg?ts=1&w={width}" }] }] },
+  seo: { keyword: "%E1%84%90%E1%85%B5", seoProductId: "04805129", discernProductId: 561261123 },
+};
+const hmItem = {
+  id: "1260556002",
+  productName: "리브드 티셔츠",
+  prices: [
+    { price: 29900, priceType: "whitePrice" },
+    { price: 24900, priceType: "yellowPrice" },
+  ],
+  availability: { comingSoon: false, stockState: "Available" },
+  modelImage: "https://image.hm.com/assets/hm/model.jpg",
+  productImage: "https://image.hm.com/assets/hm/product.jpg",
+  url: "/ko_kr/productpage.1260556002.html",
+};
+
+test("탑텐 API 항목을 상품으로 바꾼다", () => {
+  const [p] = toProducts("topten", [toptenItem], { ...ctx, gender: "W", category: "knit" });
+  assert.equal(p.id, "topten:MSG4TC2404BK");
+  assert.equal(p.name, "여성) 플러피플리스 하이넥 집업");
+  assert.equal(p.price, 19900);
+  assert.equal(p.originalPrice, 39900);
+  assert.equal(p.onSale, true);
+  assert.equal(p.gender, "W");
+  assert.equal(p.soldOut, false);
+  assert.equal(p.imageUrl, "https://img.goodwearmall.com/goods/MSG4TC/MSG4TC2404BK_M.jpg");
+  assert.equal(p.url, "https://topten10.goodwearmall.com/product/MSG4TC2404BK/detail");
+});
+
+test("탑텐은 색상마다 항목이 따로 오므로 같은 이름은 하나만 남기되, 품절이 아닌 색상을 고른다", () => {
+  const soldOutBlack = { ...toptenItem, SOLDOUT_YN: "Y" };
+  const ivory = { ...toptenItem, GOD_NO: "MSG4TC2404IV" };
+  const navy = { ...toptenItem, GOD_NO: "MSG4TC2404NV" };
+  const other = { ...toptenItem, GOD_NO: "MSG4EC2410KGR", GOD_NM: "여성) 램스울 크루넥 가디건", CVR_PRC: 39900, LAST_SALE_PRC: 39900 };
+  const products = toProducts("topten", [soldOutBlack, ivory, navy, other], ctx);
+  assert.deepEqual(products.map((p) => p.id), ["topten:MSG4TC2404IV", "topten:MSG4EC2410KGR"]);
+  assert.equal(products[0].soldOut, false);
+  assert.equal(products[1].originalPrice, null);
+  assert.equal(products[1].onSale, false);
+
+  const [allOut] = toProducts("topten", [soldOutBlack, { ...ivory, SOLDOUT_YN: "Y" }], ctx);
+  assert.equal(allOut.soldOut, true, "모든 색상이 품절이면 품절이다");
+});
+
+test("자라 API 항목을 상품으로 바꾼다", () => {
+  const [p] = toProducts("zara", [zaraItem], ctx);
+  assert.equal(p.id, "zara:561261123");
+  assert.equal(p.name, "솔라 이클립스 티셔츠");
+  assert.equal(p.price, 29900);
+  assert.equal(p.originalPrice, 49900);
+  assert.equal(p.onSale, true);
+  assert.equal(p.gender, "W", "요청한 성별이 아니라 상품의 구분을 따른다");
+  assert.equal(p.soldOut, false);
+  assert.equal(p.imageUrl, "https://static.zara.net/assets/a1/a1.jpg?ts=1&w=400");
+  assert.equal(p.url, "https://www.zara.com/kr/ko/%E1%84%90%E1%85%B5-p04805129.html?v1=561261123");
+});
+
+test("자라의 정가 판매, 품절, 구분·이미지가 없는 경우를 읽는다", () => {
+  const item = { ...zaraItem, oldPrice: undefined, sectionName: undefined, availability: "out_of_stock", detail: { colors: [] } };
+  const [p] = toProducts("zara", [item], ctx);
+  assert.equal(p.originalPrice, null);
+  assert.equal(p.onSale, false);
+  assert.equal(p.gender, "M");
+  assert.equal(p.soldOut, true);
+  assert.equal(p.imageUrl, "");
+});
+
+test("자라의 첫 이미지에 주소가 없으면 주소가 있는 다음 이미지를 쓴다", () => {
+  const xmedia = [{ path: "/assets/layered/" }, { url: "https://static.zara.net/assets/p/p.jpg?w={width}" }];
+  const [p] = toProducts("zara", [{ ...zaraItem, detail: { colors: [{ xmedia }] } }], ctx);
+  assert.equal(p.imageUrl, "https://static.zara.net/assets/p/p.jpg?w=400");
+});
+
+test("H&M API 항목을 상품으로 바꾼다", () => {
+  const [p] = toProducts("hm", [hmItem], { ...ctx, gender: "W", category: "tee" });
+  assert.equal(p.id, "hm:1260556002");
+  assert.equal(p.name, "리브드 티셔츠");
+  assert.equal(p.price, 24900, "여러 가격 중 가장 낮은 값이 판매가다");
+  assert.equal(p.originalPrice, 29900);
+  assert.equal(p.onSale, true);
+  assert.equal(p.gender, "W");
+  assert.equal(p.soldOut, false);
+  assert.equal(p.imageUrl, "https://image.hm.com/assets/hm/model.jpg");
+  assert.equal(p.url, "https://www2.hm.com/ko_kr/productpage.1260556002.html");
+});
+
+test("H&M의 정가 판매와 재고 없음, 재고 정보가 없는 경우를 읽는다", () => {
+  const regular = { ...hmItem, prices: [{ price: 9900, priceType: "whitePrice" }], modelImage: undefined };
+  const [p] = toProducts("hm", [regular], ctx);
+  assert.equal(p.price, 9900);
+  assert.equal(p.originalPrice, null);
+  assert.equal(p.onSale, false);
+  assert.equal(p.imageUrl, "https://image.hm.com/assets/hm/product.jpg");
+
+  const [out] = toProducts("hm", [{ ...hmItem, availability: { stockState: "Out of stock" } }], ctx);
+  const [unknown] = toProducts("hm", [{ ...hmItem, availability: undefined }], ctx);
+  assert.equal(out.soldOut, true);
+  assert.equal(unknown.soldOut, null);
+});
+
 test("이름, 가격, 상품 번호 중 하나라도 없으면 버린다", () => {
   const noPrice = { ...uniqloItem, prices: {} };
   const noId = { ...uniqloItem, productId: undefined };
