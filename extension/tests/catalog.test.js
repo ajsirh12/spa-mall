@@ -76,3 +76,12 @@ test("groupWishlist는 브랜드 순서대로 묶고 소계와 합계를 낸다"
   assert.deepEqual(result.groups.map((g) => [g.brand, g.subtotal, g.items.length]), [["uniqlo", 30000, 2], ["spao", 5000, 1]]);
   assert.equal(result.total, 35000);
 });
+
+test("검색어는 이름에 모든 단어가 들어 있는 상품만 남기고, 대소문자와 앞뒤 공백을 무시한다", () => {
+  const list = [p({ id: "a", name: "와이드 Denim 팬츠" }), p({ id: "b", name: "와이드 슬랙스" }), p({ id: "c", name: "데님 셔츠" })];
+  const ids = (query) => filterProducts(list, { ...all, query }).map((x) => x.id);
+  assert.deepEqual(ids("와이드"), ["a", "b"]);
+  assert.deepEqual(ids("  denim 와이드 "), ["a"]);
+  assert.deepEqual(ids("   "), ["a", "b", "c"]);
+  assert.deepEqual(filterProducts(list, all).length, 3, "검색어가 없으면 거르지 않는다");
+});

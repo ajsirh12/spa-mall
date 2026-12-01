@@ -21,12 +21,15 @@ function matchesGender(product, gender) {
 
 /**
  * @param {object[]} products
- * @param {{ gender: string, brands: string[], minPrice: number | null, maxPrice: number | null, onlySale: boolean, hideSoldOut: boolean }} filter
+ * @param {{ gender: string, brands: string[], minPrice: number | null, maxPrice: number | null, onlySale: boolean, hideSoldOut: boolean, query?: string }} filter
+ *   query는 띄어 쓴 단어가 이름에 모두 들어 있어야 한다.
  * @returns {object[]}
  */
 export function filterProducts(products, filter) {
+  const words = (filter.query ?? "").toLowerCase().split(/\s+/).filter(Boolean);
   return products.filter(
     (p) =>
+      words.every((word) => p.name.toLowerCase().includes(word)) &&
       matchesGender(p, filter.gender) &&
       filter.brands.includes(p.brand) &&
       (filter.minPrice === null || p.price >= filter.minPrice) &&

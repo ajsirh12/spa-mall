@@ -9,8 +9,11 @@ const DEFAULT_PREFS = {
   hideSoldOut: false, onlySale: false, minPrice: null, maxPrice: null,
 };
 const GENDER_LABELS = { M: "남성", W: "여성", U: "공용" };
+// 한 번에 그리는 카드 수. 나머지는 "더 보기"로 이어서 그린다.
+const PAGE_SIZE = 120;
 
-const state = { slots: {}, wishes: {}, prefs: DEFAULT_PREFS, run: { running: false } };
+// query(이름 검색어)와 shown(지금 그린 카드 수)은 저장하지 않는다.
+const state = { slots: {}, wishes: {}, prefs: DEFAULT_PREFS, run: { running: false }, query: "", shown: PAGE_SIZE };
 
 const $ = (id) => document.getElementById(id);
 const won = (n) => `${n.toLocaleString("ko-KR")}원`;
@@ -29,8 +32,11 @@ function askBackground(message) {
 
 function setPrefs(patch) {
   state.prefs = { ...state.prefs, ...patch };
+  state.shown = PAGE_SIZE;
   savePrefs(state.prefs);
 }
+
+const currentFilter = () => ({ ...state.prefs, query: state.query });
 
 function categoryProducts(category = state.prefs.category) {
   return flattenCategory(state.slots, category);
@@ -41,7 +47,7 @@ function renderGender() {
 }
 
 function renderCats() {
-  const anyBrand = { ...state.prefs, brands: BRAND_KEYS, minPrice: null, maxPrice: null, onlySale: false, hideSoldOut: false };
+  const anyBrand = { ...currentFilter(), brands: BRAND_KEYS, minPrice: null, maxPrice: null, onlySale: false, hideSoldOut: false };
   $("cats").innerHTML = CATEGORIES.map(({ key, label }) => {
     const count = filterProducts(categoryProducts(key), anyBrand).length;
     return `<button type="button" data-v="${key}" aria-pressed="${state.prefs.category === key}">${label}<span class="n">${count}</span></button>`;
@@ -64,7 +70,7 @@ function renderStatus() {
 }
 
 function renderBrands() {
-  const counts = countByBrand(filterProducts(categoryProducts(), { ...state.prefs, brands: BRAND_KEYS }));
+  const counts = countByBrand(filterProducts(categoryProducts(), { ...currentFilter(), brands: BRAND_KEYS }));
   $("brands").innerHTML = BRAND_KEYS.map((key) =>
     `<button type="button" class="chip" data-v="${key}" aria-pressed="${state.prefs.brands.includes(key)}">${brandDot(key)}${BRANDS[key].name}<span class="n">${counts[key] ?? 0}</span></button>`,
   ).join("");
@@ -92,14 +98,26 @@ function cardHtml(p) {
 function emptyMessage() {
   if (Object.keys(state.slots).length === 0) return "아직 수집한 상품이 없습니다. 오른쪽 위 새로고침을 누르면 브랜드별로 모든 카테고리의 상품을 모읍니다.";
   if (categoryProducts().length === 0) return "이 카테고리에는 수집된 상품이 없습니다. 위의 브랜드별 수집 상태를 확인하고 새로고침을 눌러 주세요.";
-  return "조건에 맞는 상품이 없습니다. 브랜드 선택을 늘리거나, 가격 범위를 넓히거나, 할인 중만·품절 제외를 꺼 보세요.";
+  return "조건에 맞는 상품이 없습니다. 검색어를 줄이거나, 브랜드 선택을 늘리거나, 가격 범위를 넓히거나, 할인 중만·품절 제외를 꺼 보세요.";
 }
 
 function renderGrid() {
-  const list = sortProducts(filterProducts(categoryProducts(), state.prefs), state.prefs.sort);
+  const list = sortProducts(filterProducts(categoryProducts(), currentFilter()), state.prefs.sort);
   const label = CATEGORIES.find((c) => c.key === state.prefs.category).label;
+  const rest = Math.max(list.length - state.shown, 0);
   $("count").textContent = `${label} · 상품 ${list.length}개`;
-  $("grid").innerHTML = list.length ? list.map(cardHtml).join("") : `<li class="empty">${emptyMessage()}</li>`;
+  $("grid").innerHTML = list.length ? list.slice(0, state.shown).map(cardHtml).join("") : `<li class="empty">${emptyMessage()}</li>`;
+  $("more").hidden = rest === 0;
+  $("more").textContent = `더 보기 (남은 ${rest}개)`;
+}
+
+// 찜을 바꿀 때 카드를 전부 다시 그리지 않고 해당 하트만 바꾼다.
+function renderHearts() {
+  for (const heart of $("grid").querySelectorAll("[data-wish]")) {
+    const wished = Boolean(state.wishes[heart.dataset.wish]);
+    heart.setAttribute("aria-pressed", wished);
+    heart.textContent = wished ? "♥" : "♡";
+  }
 }
 
 function wishRowHtml(item) {
@@ -148,7 +166,7 @@ function toggleWish(id) {
   const product = categoryProducts().find((p) => p.id === id);
   state.wishes = existing ? rest : product ? { ...state.wishes, [id]: product } : state.wishes;
   saveWishes(state.wishes);
-  renderGrid(); renderWish();
+  renderHearts(); renderWish();
 }
 
 function priceOf(input) {
@@ -172,6 +190,8 @@ function bindEvents() {
   $("hideSoldOut").addEventListener("change", (e) => { setPrefs({ hideSoldOut: e.target.checked }); renderBrands(); renderGrid(); });
   $("minPrice").addEventListener("input", (e) => { setPrefs({ minPrice: priceOf(e.target) }); renderBrands(); renderGrid(); });
   $("maxPrice").addEventListener("input", (e) => { setPrefs({ maxPrice: priceOf(e.target) }); renderBrands(); renderGrid(); });
+  $("query").addEventListener("input", (e) => { state.query = e.target.value; state.shown = PAGE_SIZE; renderCats(); renderBrands(); renderGrid(); });
+  $("more").addEventListener("click", () => { state.shown += PAGE_SIZE; renderGrid(); });
   $("grid").addEventListener("click", (e) => {
     const heart = e.target.closest("[data-wish]");
     if (heart) toggleWish(heart.dataset.wish);
@@ -206,7 +226,8 @@ async function init() {
   chrome.storage.onChanged.addListener((changes) => {
     if (changes.slots) state.slots = changes.slots.newValue ?? {};
     if (changes.wishes) state.wishes = changes.wishes.newValue ?? {};
-    if (changes.slots || changes.wishes) render();
+    if (changes.slots) render();
+    else if (changes.wishes) { renderHearts(); renderWish(); }
   });
   chrome.runtime.onMessage.addListener((message) => {
     if (message.type === "status") { state.run = message.status; renderSync(); }
