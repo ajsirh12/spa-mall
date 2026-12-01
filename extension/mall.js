@@ -84,7 +84,7 @@ function cardHtml(p) {
       </div>
       <div class="brand">${brandDot(p.brand)}${BRANDS[p.brand].name}</div>
       <p class="name"><a href="${safeUrl(p.url)}" target="_blank" rel="noopener noreferrer">${esc(p.name)}</a></p>
-      <div class="price"><b>${won(p.price)}</b>${percent > 0 ? `<s>${won(p.originalPrice)}</s>` : ""}</div>
+      <div class="price"><b>${won(p.price)}${p.priceVaries ? "~" : ""}</b>${percent > 0 ? `<s>${won(p.originalPrice)}</s>` : ""}${p.colorCount > 1 ? `<span class="colors">${p.colorCount}색</span>` : ""}</div>
       ${p.soldOut ? `<div class="out">품절</div>` : ""}
     </li>`;
 }

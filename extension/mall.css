@@ -92,7 +92,7 @@ button:disabled { cursor: default; opacity: 0.5; }
 .name a:hover { text-decoration: underline; }
 .price { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; font-family: var(--font-num); font-variant-numeric: tabular-nums; }
 .price b { font-size: 15px; font-weight: 600; }
-.price s, .out { color: var(--muted); font-size: 12px; }
+.price s, .out, .colors { color: var(--muted); font-size: 12px; }
 
 /* 찜 목록 */
 .wish { position: sticky; top: 110px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 16px; display: flex; flex-direction: column; gap: 14px; }

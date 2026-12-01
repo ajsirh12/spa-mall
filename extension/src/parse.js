@@ -59,6 +59,8 @@ function parseTopten(item, ctx) {
   const originalPrice = item.CVR_PRC > price ? item.CVR_PRC : null;
   return {
     productNo: item.GOD_NO,
+    // 목록에 색상마다 항목이 따로 오고, 같은 상품은 이름이 같다.
+    colorGroup: item.GOD_NM,
     name: item.GOD_NM,
     price,
     originalPrice,
@@ -68,16 +70,6 @@ function parseTopten(item, ctx) {
     imageUrl: item.IMG_URL ? `${TOPTEN_IMAGE_BASE}${item.IMG_URL}` : "",
     url: `https://topten10.goodwearmall.com/product/${item.GOD_NO}/detail`,
   };
-}
-
-// 탑텐 목록은 색상마다 항목이 따로 온다. 같은 이름은 하나만 남기고, 살 수 있는 색상을 우선한다.
-function onePerToptenName(items) {
-  const byName = new Map();
-  for (const item of items) {
-    const kept = byName.get(item.GOD_NM);
-    if (!kept || (kept.SOLDOUT_YN === "Y" && item.SOLDOUT_YN !== "Y")) byName.set(item.GOD_NM, item);
-  }
-  return [...byName.values()];
 }
 
 const ZARA_GENDERS = { WOMAN: "W", MAN: "M" };
@@ -90,6 +82,8 @@ function parseZara(item, ctx) {
   const seo = item.seo;
   return {
     productNo: item.id,
+    // 같은 코드에 무늬가 다른 상품이 섞여 있어 이름까지 같아야 같은 상품이다.
+    colorGroup: seo ? `${seo.seoProductId}|${item.name}` : undefined,
     name: item.name,
     price,
     originalPrice,
@@ -101,6 +95,9 @@ function parseZara(item, ctx) {
   };
 }
 
+// 상품 번호 10자리 중 앞 7자리가 상품, 뒤 3자리가 색상이다.
+const HM_PRODUCT_DIGITS = 7;
+
 function parseHm(item, ctx) {
   const amounts = (item.prices ?? []).map((entry) => entry.price).filter(Boolean);
   const price = amounts.length ? Math.min(...amounts) : null;
@@ -109,6 +106,7 @@ function parseHm(item, ctx) {
   const stockState = item.availability?.stockState;
   return {
     productNo: item.id,
+    colorGroup: item.id ? String(item.id).slice(0, HM_PRODUCT_DIGITS) : undefined,
     name: item.productName,
     price,
     originalPrice,
@@ -121,26 +119,38 @@ function parseHm(item, ctx) {
 }
 
 const PARSERS = { uniqlo: parseUniqlo, spao: parseSpao, topten: parseTopten, zara: parseZara, hm: parseHm };
-// 상품으로 바꾸기 전에 항목을 추려야 하는 브랜드
-const PREPARERS = { topten: onePerToptenName };
+
+// 같은 상품의 색상들을 카드 한 장으로 합친다. 대표는 살 수 있는 색상 중 가장 싼 것, 모두 품절이면 그중 가장 싼 것이다.
+function mergeColors(colors) {
+  const available = colors.filter((color) => color.soldOut !== true);
+  const candidates = available.length ? available : colors;
+  const cheapest = candidates.reduce((best, color) => (color.price < best.price ? color : best));
+  return {
+    ...cheapest,
+    colorCount: colors.length,
+    priceVaries: candidates.some((color) => color.price !== cheapest.price),
+  };
+}
 
 /**
  * @param {string} brandKey
  * @param {object[]} items 브랜드 API가 돌려준 상품 항목
  * @param {{ gender: "M" | "W", category: string, now: number }} ctx
- * @returns {object[]} 이름·가격·상품 번호가 모두 있는 상품만, 중복 없이
+ * @returns {object[]} 이름·가격·상품 번호가 모두 있는 상품만, 중복 없이. 같은 상품의 색상들은 대표 색상 하나로 합친다.
  */
 export function toProducts(brandKey, items, ctx) {
   const parse = PARSERS[brandKey];
   if (!parse) throw new Error(`알 수 없는 브랜드: ${brandKey}`);
 
-  const byId = new Map();
-  for (const item of PREPARERS[brandKey]?.(items) ?? items) {
-    const { productNo, ...fields } = parse(item, ctx);
+  const groups = new Map();
+  for (const item of items) {
+    const { productNo, colorGroup = productNo, ...fields } = parse(item, ctx);
     if (!productNo || !fields.name || !fields.price) continue;
-    const id = `${brandKey}:${productNo}`;
-    if (byId.has(id)) continue;
-    byId.set(id, { id, brand: brandKey, ...fields, category: ctx.category, collectedAt: ctx.now });
+    // 대표 색상이 바뀌어도 같은 카드로 남도록 id는 색상이 아니라 상품 단위로 붙인다.
+    const id = `${brandKey}:${colorGroup}`;
+    const colors = groups.get(id) ?? new Map();
+    if (!colors.has(productNo)) colors.set(productNo, { id, brand: brandKey, ...fields, category: ctx.category, collectedAt: ctx.now });
+    groups.set(id, colors);
   }
-  return [...byId.values()];
+  return [...groups.values()].map((byProductNo) => mergeColors([...byProductNo.values()]));
 }

@@ -15,6 +15,9 @@ export function slotKey(brand, gender, category) {
   return `${brand}:${gender}:${category}`;
 }
 
+// 카드 한 장에 여러 색상이 합쳐져 있으므로, 사이트가 보내 준 양은 색상 수로 비교한다.
+const colorTotal = (items) => items.reduce((total, item) => total + (item.colorCount ?? 1), 0);
+
 function failed(prev, now, error) {
   return {
     ok: false,
@@ -39,7 +42,8 @@ export function decideSlotUpdate(prev, items, now, error) {
   if (items.length === 0) return failed(prev, now, "상품이 0개 수집되었습니다. 사이트 구조가 바뀌었을 수 있습니다");
 
   // 직전 수집이 실패였으면 급감 판단을 하지 않는다. 실제로 상품이 줄어든 경우 한 번 더 새로고침하면 받아들이기 위해서다.
-  const dropped = prev?.ok && prev.count >= MIN_BASELINE_COUNT && items.length < prev.count * MIN_KEEP_RATIO;
+  const before = prev?.ok ? colorTotal(prev.items) : 0;
+  const dropped = before >= MIN_BASELINE_COUNT && colorTotal(items) < before * MIN_KEEP_RATIO;
   if (dropped) {
     return failed(prev, now, `이전 ${prev.count}개에서 ${items.length}개로 급감했습니다. 사이트 구조가 바뀌었을 수 있습니다`);
   }

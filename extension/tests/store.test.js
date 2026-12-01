@@ -102,3 +102,13 @@ test("찜한 상품이 다시 수집되면 가격을 새 값으로 바꾼다", (
   const marked = markMissingWishes(wishes, { "uniqlo:M:knit": okSlot(3) });
   assert.equal(marked["uniqlo:1"].price, 1000);
 });
+
+test("색상을 합쳐 카드 수가 줄어도 색상 수가 그대로면 급감이 아니다", () => {
+  const merged = items(10).map((item) => ({ ...item, colorCount: 4 }));
+  const next = decideSlotUpdate(okSlot(40), merged, 500);
+  assert.equal(next.ok, true);
+  assert.equal(next.count, 10);
+
+  const shrunk = decideSlotUpdate(next, items(4).map((item) => ({ ...item, colorCount: 4 })), 600);
+  assert.equal(shrunk.ok, false, "합친 뒤에도 색상 수가 절반 아래로 줄면 급감이다");
+});

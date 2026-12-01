@@ -137,7 +137,7 @@ const hmItem = {
 
 test("탑텐 API 항목을 상품으로 바꾼다", () => {
   const [p] = toProducts("topten", [toptenItem], { ...ctx, gender: "W", category: "knit" });
-  assert.equal(p.id, "topten:MSG4TC2404BK");
+  assert.equal(p.id, "topten:여성) 플러피플리스 하이넥 집업", "색상이 바뀌어도 같은 상품이도록 이름이 id다");
   assert.equal(p.name, "여성) 플러피플리스 하이넥 집업");
   assert.equal(p.price, 19900);
   assert.equal(p.originalPrice, 39900);
@@ -154,18 +154,74 @@ test("탑텐은 색상마다 항목이 따로 오므로 같은 이름은 하나�
   const navy = { ...toptenItem, GOD_NO: "MSG4TC2404NV" };
   const other = { ...toptenItem, GOD_NO: "MSG4EC2410KGR", GOD_NM: "여성) 램스울 크루넥 가디건", CVR_PRC: 39900, LAST_SALE_PRC: 39900 };
   const products = toProducts("topten", [soldOutBlack, ivory, navy, other], ctx);
-  assert.deepEqual(products.map((p) => p.id), ["topten:MSG4TC2404IV", "topten:MSG4EC2410KGR"]);
+  assert.deepEqual(products.map((p) => p.id), ["topten:여성) 플러피플리스 하이넥 집업", "topten:여성) 램스울 크루넥 가디건"]);
+  assert.match(products[0].url, /MSG4TC2404IV/);
   assert.equal(products[0].soldOut, false);
   assert.equal(products[1].originalPrice, null);
   assert.equal(products[1].onSale, false);
+
+  assert.equal(products[0].colorCount, 3);
+  assert.equal(products[0].priceVaries, false);
+  assert.equal(products[1].colorCount, 1);
 
   const [allOut] = toProducts("topten", [soldOutBlack, { ...ivory, SOLDOUT_YN: "Y" }], ctx);
   assert.equal(allOut.soldOut, true, "모든 색상이 품절이면 품절이다");
 });
 
+test("색상마다 가격이 다르면 살 수 있는 색상 중 가장 싼 것을 대표로 삼는다", () => {
+  const full = { ...toptenItem, LAST_SALE_PRC: 39900 };
+  const cheapest = { ...toptenItem, GOD_NO: "MSG4TC2404IV", LAST_SALE_PRC: 14900, IMG_URL: "/goods/iv.jpg" };
+  const cheaperButOut = { ...toptenItem, GOD_NO: "MSG4TC2404NV", LAST_SALE_PRC: 9900, SOLDOUT_YN: "Y" };
+  const [p, ...rest] = toProducts("topten", [full, cheaperButOut, cheapest], ctx);
+  assert.deepEqual(rest, []);
+  assert.equal(p.id, "topten:여성) 플러피플리스 하이넥 집업");
+  assert.equal(p.price, 14900);
+  assert.equal(p.onSale, true, "한 색상만 할인해도 할인 중이다");
+  assert.equal(p.soldOut, false);
+  assert.equal(p.imageUrl, "https://img.goodwearmall.com/goods/iv.jpg");
+  assert.equal(p.url, "https://topten10.goodwearmall.com/product/MSG4TC2404IV/detail");
+  assert.equal(p.colorCount, 3);
+  assert.equal(p.priceVaries, true);
+
+  const [onlyOutDiffers] = toProducts("topten", [full, cheaperButOut], ctx);
+  assert.equal(onlyOutDiffers.priceVaries, false, "품절 색상의 가격은 비교하지 않는다");
+
+  const [allOut] = toProducts("topten", [{ ...full, SOLDOUT_YN: "Y" }, cheaperButOut], ctx);
+  assert.match(allOut.url, /MSG4TC2404NV/, "모두 품절이면 그중 가장 싼 색상이다");
+  assert.equal(allOut.soldOut, true);
+});
+
+test("자라는 상품 코드와 이름이 모두 같은 색상만 합친다", () => {
+  const regular = { ...zaraItem, id: 561261124, price: 49900, oldPrice: undefined, seo: { ...zaraItem.seo, discernProductId: 561261124 } };
+  const otherPattern = { ...zaraItem, id: 561261125, name: "솔라 스트라이프 티셔츠" };
+  const products = toProducts("zara", [regular, zaraItem, otherPattern], ctx);
+  assert.deepEqual(products.map((p) => p.id), ["zara:04805129|솔라 이클립스 티셔츠", "zara:04805129|솔라 스트라이프 티셔츠"]);
+  assert.match(products[0].url, /v1=561261123$/);
+  assert.equal(products[0].price, 29900);
+  assert.equal(products[0].colorCount, 2);
+  assert.equal(products[0].priceVaries, true);
+  assert.equal(products[1].colorCount, 1);
+});
+
+test("H&M은 상품 번호 앞 7자리가 같은 색상을 합친다", () => {
+  const beige = { ...hmItem, id: "1260556005", prices: [{ price: 29900, priceType: "whitePrice" }] };
+  const other = { ...hmItem, id: "1260557001" };
+  const products = toProducts("hm", [beige, hmItem, other], ctx);
+  assert.deepEqual(products.map((p) => p.id), ["hm:1260556", "hm:1260557"]);
+  assert.match(products[0].url, /1260556002/);
+  assert.equal(products[0].colorCount, 2);
+  assert.equal(products[0].priceVaries, true);
+});
+
+test("색상을 합치지 않는 브랜드의 상품은 한 색상으로 표시한다", () => {
+  const [p] = toProducts("uniqlo", [uniqloItem], ctx);
+  assert.equal(p.colorCount, 1);
+  assert.equal(p.priceVaries, false);
+});
+
 test("자라 API 항목을 상품으로 바꾼다", () => {
   const [p] = toProducts("zara", [zaraItem], ctx);
-  assert.equal(p.id, "zara:561261123");
+  assert.equal(p.id, "zara:04805129|솔라 이클립스 티셔츠");
   assert.equal(p.name, "솔라 이클립스 티셔츠");
   assert.equal(p.price, 29900);
   assert.equal(p.originalPrice, 49900);
@@ -194,7 +250,7 @@ test("자라의 첫 이미지에 주소가 없으면 주소가 있는 다음 이
 
 test("H&M API 항목을 상품으로 바꾼다", () => {
   const [p] = toProducts("hm", [hmItem], { ...ctx, gender: "W", category: "tee" });
-  assert.equal(p.id, "hm:1260556002");
+  assert.equal(p.id, "hm:1260556");
   assert.equal(p.name, "리브드 티셔츠");
   assert.equal(p.price, 24900, "여러 가격 중 가장 낮은 값이 판매가다");
   assert.equal(p.originalPrice, 29900);
