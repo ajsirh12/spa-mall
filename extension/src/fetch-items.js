@@ -2,15 +2,16 @@
  * 브랜드 사이트의 탭 안에서 실행된다. 사이트가 상품 목록을 그릴 때 쓰는 자체 API를 같은 방식으로 부른다.
  * chrome.scripting으로 주입되므로 바깥 변수나 import를 쓰지 않고 이 함수 하나로 완결되어야 한다.
  *
- * @param {"uniqlo" | "spao" | "topten" | "zara" | "hm"} brand
+ * @param {"uniqlo" | "spao" | "topten" | "zara" | "hm" | "musinsa"} brand
  * @param {object | number | Array<string | number>} query 유니클로는 { genderIds, classIds, categoryIds? },
- *   스파오는 카테고리 번호, 탑텐·자라·H&M은 카테고리 코드 목록(여러 목록을 합쳐 한 카테고리로 본다)
+ *   스파오는 카테고리 번호, 탑텐·자라·H&M·무신사는 카테고리 코드 목록(여러 목록을 합쳐 한 카테고리로 본다)
  * @returns {Promise<{ ok: true, items: object[] } | { ok: false, error: string }>}
  */
 export async function fetchBrandItems(brand, query) {
   const PAGE_SIZE = 100;
   const HM_PAGE_SIZE = 72; // H&M API가 허용하는 최대값
   const MAX_PAGES = 20;
+  const MUSINSA_API = "https://api.musinsa.com";
   const PAUSE_BETWEEN_PAGES_MS = 300;
 
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -20,7 +21,8 @@ export async function fetchBrandItems(brand, query) {
     return response.json();
   };
 
-  // 목록 하나의 한 쪽을 받아 { items, done }을 돌려준다. offset은 그 목록에서 지금까지 받은 개수, page는 0부터.
+  // 목록 하나의 한 쪽을 받아 { items, done, next? }를 돌려준다. offset은 그 목록에서 지금까지 받은 개수, page는 0부터,
+  // next는 직전 쪽이 돌려준 값이다.
   const fetchers = {
     uniqlo: async (target, offset) => {
       const json = await getJson("/kr/api/commerce/v5/ko/products/search?httpFailure=true", {
@@ -64,6 +66,14 @@ export async function fetchBrandItems(brand, query) {
       const items = json.plpList?.productList ?? [];
       return { items, done: page + 1 >= (json.pagination?.totalPages ?? 0) };
     },
+    // 2쪽부터는 직전 응답이 알려 주는 주소(서명 포함)로만 받을 수 있다.
+    musinsa: async (target, _offset, _page, next) => {
+      const first = `${MUSINSA_API}/api2/dp/v2/plp/goods?gf=A&sortCode=POPULAR&${target}&page=1&size=${PAGE_SIZE}&caller=FLAGSHIP`;
+      const json = await getJson(next ?? first, { headers: { accept: "application/json" }, credentials: "include" });
+      const { hasNext, nextPageUrl } = json.data?.pagination ?? {};
+      if (hasNext && !String(nextPageUrl).startsWith(`${MUSINSA_API}/`)) throw new Error("다음 쪽 주소가 예상한 형식이 아닙니다");
+      return { items: json.data?.list ?? [], done: !hasNext, next: nextPageUrl };
+    },
   };
 
   try {
@@ -73,13 +83,18 @@ export async function fetchBrandItems(brand, query) {
     const all = [];
     for (const target of Array.isArray(query) ? query : [query]) {
       let received = 0;
-      for (let page = 0; page < MAX_PAGES; page++) {
-        const { items, done } = await fetchPage(target, received, page);
+      let next;
+      let finished = false;
+      for (let page = 0; page < MAX_PAGES && !finished; page++) {
+        const { items, done, next: following } = await fetchPage(target, received, page, next);
+        next = following;
         all.push(...items);
         received += items.length;
-        if (done || items.length === 0) break;
-        await sleep(PAUSE_BETWEEN_PAGES_MS);
+        finished = done || items.length === 0;
+        if (!finished) await sleep(PAUSE_BETWEEN_PAGES_MS);
       }
+      // 일부만 받은 목록을 전체인 것처럼 저장하지 않는다.
+      if (!finished) throw new Error(`목록이 ${MAX_PAGES}쪽을 넘어 다 받지 못했습니다`);
       await sleep(PAUSE_BETWEEN_PAGES_MS);
     }
     return { ok: true, items: all };

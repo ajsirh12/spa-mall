@@ -23,6 +23,12 @@ const uniqlo = (genderId, classId, categoryId) => ({
   ...(categoryId ? { categoryIds: [categoryId] } : {}),
 });
 
+const musinsa = (brand, ...categories) => categories.map((category) => `brand=${brand}&category=${category}`);
+const MUSINSA_MEN = "musinsastandard";
+const MUSINSA_WOMEN = "musinsastandardwoman";
+// 남성 바지는 2,000개가 넘어 한 목록으로 다 받지 못하므로 하위 분류로 나눈다.
+const MUSINSA_PANTS = ["003002", "003004", "003008", "003007", "003006", "003009"];
+
 export const BRANDS = {
   uniqlo: {
     name: "유니클로",
@@ -129,6 +135,32 @@ export const BRANDS = {
         tee: ["/ladies/shop-by-product/tops/t-shirts"],
         shirt: ["/ladies/shop-by-product/shirts-and-blouses"],
         pants: ["/ladies/shop-by-product/trousers", "/ladies/shop-by-product/jeans"],
+      },
+    },
+  },
+  // 2026-12-02에 확인했다. 여성 상품은 "무신사 스탠다드 우먼"이라는 별도 브랜드다.
+  musinsa: {
+    name: "무신사 스탠다드",
+    home: "https://www.musinsa.com/brand/musinsastandard",
+    hasSoldOut: true,
+    // 브랜드와 카테고리 코드. 002 아우터, 002020 카디건, 001006 니트, 001005 맨투맨, 001004 후드,
+    // 001001 반소매·001010 긴소매·001003 피케·001011 민소매 티셔츠, 001002 셔츠, 003 바지.
+    queries: {
+      M: {
+        outer: musinsa(MUSINSA_MEN, "002"),
+        knit: musinsa(MUSINSA_MEN, "001006", "002020"),
+        sweat: musinsa(MUSINSA_MEN, "001005", "001004"),
+        tee: musinsa(MUSINSA_MEN, "001001", "001010", "001003", "001011"),
+        shirt: musinsa(MUSINSA_MEN, "001002"),
+        pants: musinsa(MUSINSA_MEN, ...MUSINSA_PANTS),
+      },
+      W: {
+        outer: musinsa(MUSINSA_WOMEN, "002"),
+        knit: musinsa(MUSINSA_WOMEN, "001006", "002020"),
+        sweat: musinsa(MUSINSA_WOMEN, "001005", "001004"),
+        tee: musinsa(MUSINSA_WOMEN, "001001", "001010", "001003", "001011"),
+        shirt: musinsa(MUSINSA_WOMEN, "001002"),
+        pants: musinsa(MUSINSA_WOMEN, "003"),
       },
     },
   },

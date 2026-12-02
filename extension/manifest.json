@@ -9,7 +9,8 @@
     "https://www.spao.com/*",
     "https://display-topten10.goodwearmall.com/*",
     "https://www.zara.com/*",
-    "https://www2.hm.com/*"
+    "https://www2.hm.com/*",
+    "https://www.musinsa.com/*"
   ],
   "background": { "service_worker": "src/background.js", "type": "module" },
   "action": { "default_title": "SPA 모아보기 열기" }

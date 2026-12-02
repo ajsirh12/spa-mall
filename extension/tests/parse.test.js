@@ -275,6 +275,46 @@ test("H&M의 정가 판매와 재고 없음, 재고 정보가 없는 경우를 �
   assert.equal(unknown.soldOut, null);
 });
 
+// 2026-12-02에 실제 무신사 API 응답에서 본 모양이다(쓰는 항목만 남김).
+const musinsaItem = {
+  goodsNo: 7515780,
+  goodsName: "워셔블 수피마 코튼 크루 넥 니트 [블랙]",
+  goodsLinkUrl: "https://www.musinsa.com/products/7515780",
+  thumbnail: "https://image.msscdn.net/images/goods_img/20261014/7515780/7515780_500.jpg",
+  displayGenderText: "남성",
+  isSoldOut: false,
+  normalPrice: 49900,
+  price: 45890,
+};
+
+test("무신사 API 항목을 상품으로 바꾸고, 이름 끝의 색상 표기는 뗀다", () => {
+  const [p] = toProducts("musinsa", [musinsaItem], ctx);
+  assert.equal(p.id, "musinsa:워셔블 수피마 코튼 크루 넥 니트");
+  assert.equal(p.name, "워셔블 수피마 코튼 크루 넥 니트");
+  assert.equal(p.price, 45890);
+  assert.equal(p.originalPrice, 49900);
+  assert.equal(p.onSale, true);
+  assert.equal(p.gender, "M");
+  assert.equal(p.soldOut, false);
+  assert.equal(p.imageUrl, "https://image.msscdn.net/images/goods_img/20261014/7515780/7515780_500.jpg");
+  assert.equal(p.url, "https://www.musinsa.com/products/7515780");
+});
+
+test("무신사는 색상 표기만 다른 상품을 합치고, 공용·여성 구분과 품절을 읽는다", () => {
+  const gray = { ...musinsaItem, goodsNo: 7515781, goodsName: "워셔블 수피마 코튼 크루 넥 니트 [그레이]", price: 39900, goodsLinkUrl: "https://www.musinsa.com/products/7515781" };
+  const noColor = { ...musinsaItem, goodsNo: 1, goodsName: "[컬래버] 에센셜 크루 넥 니트 (10 colors)", displayGenderText: "공용", normalPrice: 29900, price: 29900 };
+  const woman = { ...musinsaItem, goodsNo: 2, goodsName: "우먼즈 튜닉 니트 [버건디]", displayGenderText: "여성", isSoldOut: true };
+  const [merged, unisex, w] = toProducts("musinsa", [musinsaItem, gray, noColor, woman], ctx);
+  assert.equal(merged.colorCount, 2);
+  assert.equal(merged.price, 39900);
+  assert.equal(merged.url, "https://www.musinsa.com/products/7515781");
+  assert.equal(unisex.name, "[컬래버] 에센셜 크루 넥 니트 (10 colors)", "앞의 대괄호와 색상이 아닌 끝 표기는 그대로 둔다");
+  assert.equal(unisex.gender, "U");
+  assert.equal(unisex.originalPrice, null);
+  assert.equal(w.gender, "W");
+  assert.equal(w.soldOut, true);
+});
+
 test("이름, 가격, 상품 번호 중 하나라도 없으면 버린다", () => {
   const noPrice = { ...uniqloItem, prices: {} };
   const noId = { ...uniqloItem, productId: undefined };

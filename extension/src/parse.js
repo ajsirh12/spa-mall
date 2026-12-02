@@ -118,7 +118,30 @@ function parseHm(item, ctx) {
   };
 }
 
-const PARSERS = { uniqlo: parseUniqlo, spao: parseSpao, topten: parseTopten, zara: parseZara, hm: parseHm };
+const MUSINSA_GENDERS = { 남성: "M", 여성: "W", 공용: "U" };
+// 색상마다 상품이 따로 있고 이름 끝에 "[블랙]"처럼 색상이 붙는다.
+const MUSINSA_COLOR_SUFFIX = /\s*\[[^\]]+\]$/;
+
+function parseMusinsa(item, ctx) {
+  const fullName = item.goodsName ?? "";
+  const name = fullName.replace(MUSINSA_COLOR_SUFFIX, "") || fullName;
+  const price = item.price ?? null;
+  const originalPrice = item.normalPrice > price ? item.normalPrice : null;
+  return {
+    productNo: item.goodsNo,
+    colorGroup: name || undefined,
+    name,
+    price,
+    originalPrice,
+    onSale: originalPrice !== null,
+    gender: MUSINSA_GENDERS[item.displayGenderText] ?? ctx.gender,
+    soldOut: item.isSoldOut === true,
+    imageUrl: item.thumbnail ?? "",
+    url: item.goodsLinkUrl ?? "",
+  };
+}
+
+const PARSERS = { uniqlo: parseUniqlo, spao: parseSpao, topten: parseTopten, zara: parseZara, hm: parseHm, musinsa: parseMusinsa };
 
 // 같은 상품의 색상들을 카드 한 장으로 합친다. 대표는 살 수 있는 색상 중 가장 싼 것, 모두 품절이면 그중 가장 싼 것이다.
 function mergeColors(colors) {
