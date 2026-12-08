@@ -13,6 +13,8 @@ const IN_EXTENSION = Boolean(globalThis.chrome?.runtime?.id);
 const GENDER_LABELS = { M: "남성", W: "여성", U: "공용" };
 // 한 번에 그리는 카드 수. 나머지는 "더 보기"로 이어서 그린다.
 const PAGE_SIZE = 120;
+// 이 너비 아래에서는 수집 상태를 접고, 찜 목록을 아래에서 올라오는 패널로 보여 준다. mall.css의 기준과 같아야 한다.
+const NARROW = matchMedia("(max-width: 860px)");
 
 // query(이름 검색어)와 shown(지금 그린 카드 수)은 저장하지 않는다.
 const state = { slots: {}, wishes: {}, prefs: DEFAULT_PREFS, run: { running: false }, query: "", shown: PAGE_SIZE, collectedAt: null };
@@ -65,6 +67,8 @@ function slotSummary(brandKey, gender) {
 }
 
 function renderStatus() {
+  const failed = Object.values(state.slots).filter((slot) => !slot.ok).length;
+  $("statusSummary").innerHTML = `수집 상태${failed ? ` <span class="fail">실패 ${failed}개</span>` : ""}`;
   $("status").innerHTML = BRAND_KEYS.map((key) => {
     const parts = GENDERS.map((gender) => slotSummary(key, gender)).join(" / ");
     const note = BRANDS[key].hasSoldOut ? "" : " / 품절 정보 없음";
@@ -125,6 +129,7 @@ function renderHearts() {
 
 function wishRowHtml(item) {
   return `<div class="wrow">
+    ${item.imageUrl ? `<img class="wrow__img" src="${safeUrl(item.imageUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ""}
     <a href="${safeUrl(item.url)}" target="_blank" rel="noopener noreferrer">${esc(item.name)}</a>
     ${item.missing ? `<span class="gone">판매 종료 추정</span>` : ""}
     <span class="won">${won(item.price)}</span>
@@ -135,7 +140,8 @@ function wishRowHtml(item) {
 function renderWish() {
   const items = Object.values(state.wishes);
   const { groups, total } = groupWishlist(items, BRAND_KEYS);
-  const head = `<h2>찜한 상품 <span>${items.length}개</span></h2>`;
+  const head = `<h2>찜한 상품 <span>${items.length}개</span><button type="button" class="wish__close" data-close>닫기</button></h2>`;
+  $("wishCount").textContent = items.length;
   if (!items.length) {
     $("wish").innerHTML = `${head}<p class="wish__hint">상품의 ♡를 누르면 여기에 브랜드별로 모입니다. 결제는 각 브랜드 사이트에서 합니다.</p>`;
     return;
@@ -167,6 +173,11 @@ function renderSync() {
 
 function render() {
   renderGender(); renderCats(); renderStatus(); renderBrands(); renderGrid(); renderWish(); renderSync();
+}
+
+function setWishOpen(open) {
+  document.body.classList.toggle("wish-open", open);
+  $("wishOpen").setAttribute("aria-expanded", open);
 }
 
 function toggleWish(id) {
@@ -207,7 +218,11 @@ function bindEvents() {
   $("wish").addEventListener("click", (e) => {
     const remove = e.target.closest("[data-unwish]");
     if (remove) toggleWish(remove.dataset.unwish);
+    if (e.target.closest("[data-close]")) setWishOpen(false);
   });
+  $("wishOpen").addEventListener("click", () => setWishOpen(true));
+  $("scrim").addEventListener("click", () => setWishOpen(false));
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") setWishOpen(false); });
   $("refresh").addEventListener("click", async () => {
     state.run = await askBackground({ type: "collect" });
     renderSync();
@@ -230,6 +245,9 @@ async function init() {
 
   bindEvents();
   syncInputs();
+  $("statusBox").open = !NARROW.matches;
+  // 좁은 화면에서 스크롤하면 카테고리 줄만 위에 남도록, 그 윗줄의 높이를 스타일에 알려 준다.
+  new ResizeObserver(([entry]) => document.documentElement.style.setProperty("--top-row", `${entry.target.offsetHeight}px`)).observe($("topRow"));
   render();
 }
 

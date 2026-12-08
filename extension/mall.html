@@ -10,7 +10,7 @@
 <body>
   <header class="top">
     <div class="wrap">
-      <div class="top__row">
+      <div class="top__row" id="topRow">
         <h1 class="logo">SPA <span>모아보기</span></h1>
         <div class="seg" id="gender" role="group" aria-label="성별">
           <button type="button" data-v="all">전체</button>
@@ -28,7 +28,10 @@
   </header>
 
   <main class="wrap">
-    <ul class="status" id="status" aria-label="브랜드별 수집 상태"></ul>
+    <details class="statusbox" id="statusBox">
+      <summary id="statusSummary">수집 상태</summary>
+      <ul class="status" id="status" aria-label="브랜드별 수집 상태"></ul>
+    </details>
 
     <div class="filters">
       <div class="chips" id="brands" role="group" aria-label="브랜드"></div>
@@ -59,6 +62,8 @@
       </section>
       <aside class="wish" id="wish" aria-label="찜한 상품"></aside>
     </div>
+    <button type="button" class="fab" id="wishOpen" aria-controls="wish" aria-expanded="false">♥ 찜 <span id="wishCount">0</span></button>
+    <div class="scrim" id="scrim"></div>
   </main>
 
   <script type="module" src="mall.js"></script>

@@ -58,7 +58,8 @@ button:disabled { cursor: default; opacity: 0.5; }
 .status { list-style: none; margin: 14px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 12.5px; color: var(--muted); }
 .status li { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .status b { color: var(--ink); font-weight: 500; }
-.status .fail { color: var(--sale); }
+.status .fail, .statusbox .fail { color: var(--sale); }
+.statusbox > summary { display: none; }
 
 /* 필터 줄 */
 .filters { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; padding-block: 14px 12px; }
@@ -115,9 +116,56 @@ button:disabled { cursor: default; opacity: 0.5; }
 .wish__total { border-top: 1px solid var(--line); padding-top: 12px; display: flex; justify-content: space-between; font-weight: 600; }
 .wish__total span:last-child { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
 
+/* 좁은 화면에서만 쓰는 것: 찜 목록 열기 버튼, 가림막, 닫기 버튼, 찜 목록의 작은 사진 */
+.fab, .scrim, .wish__close, .wrow__img { display: none; }
+
 @media (max-width: 860px) {
-  .main { grid-template-columns: minmax(0, 1fr); }
-  .wish { position: static; }
+  .wrap { padding-inline: 12px; }
+  input, select { font-size: 16px; } /* 아이폰이 입력할 때 화면을 확대하지 않게 한다 */
+
+  /* 스크롤하면 카테고리 줄만 위에 남는다 */
+  .top { top: calc(-1 * var(--top-row, 0px)); }
+  .top__row { gap: 8px 12px; padding-block: 10px 6px; }
   .sync { margin-left: 0; width: 100%; justify-content: space-between; }
-  .sort { margin-left: 0; }
+
+  /* 수집 상태는 접어 둔다 */
+  .statusbox { margin-top: 10px; font-size: 12.5px; color: var(--muted); }
+  .statusbox > summary { display: list-item; padding-block: 6px; cursor: pointer; }
+  .status { margin-top: 4px; flex-direction: column; }
+  .status li { align-items: baseline; }
+  .status b { white-space: nowrap; }
+
+  /* 필터: 브랜드는 옆으로 넘기는 한 줄, 그 아래 검색+정렬, 가격, 체크 */
+  .filters { gap: 10px; padding-block: 10px; }
+  .chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; width: calc(100% + 24px); margin-inline: -12px; padding-inline: 12px; }
+  .chip { flex: none; padding-block: 7px; }
+  .search { order: 1; flex: 1; min-width: 0; width: auto; padding: 8px 10px; }
+  .sort { order: 2; margin-left: 0; }
+  .sort select { padding: 8px; }
+  .range { order: 3; display: flex; width: 100%; }
+  .range input { flex: 1; min-width: 0; width: auto; padding: 8px 10px; }
+  .check { order: 4; padding-block: 4px; }
+
+  .main { grid-template-columns: minmax(0, 1fr); padding-bottom: 96px; }
+  .grid { grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: 18px 10px; }
+  .heart { width: 36px; height: 36px; font-size: 18px; }
+  .more { width: 100%; padding: 12px; }
+
+  /* 찜 목록: 아래 고정 버튼으로 여는 패널 */
+  .fab { display: inline-flex; align-items: center; gap: 6px; position: fixed; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 10; border: 0; border-radius: 999px; padding: 12px 18px; background: var(--ink); color: var(--surface); font-weight: 600; box-shadow: 0 6px 20px rgb(0 0 0 / 0.25); }
+  .fab span { font-family: var(--font-num); }
+  .scrim { display: block; position: fixed; inset: 0; z-index: 19; background: rgb(0 0 0 / 0.45); opacity: 0; visibility: hidden; transition: opacity 0.2s, visibility 0.2s; }
+  .wish { position: fixed; inset: auto 0 0 0; z-index: 20; max-height: 82dvh; overflow-y: auto; overscroll-behavior: contain; border-width: 1px 0 0; border-radius: 16px 16px 0 0; padding: 18px 16px calc(20px + env(safe-area-inset-bottom)); transform: translateY(100%); visibility: hidden; transition: transform 0.25s ease, visibility 0.25s; }
+  .wish-open { overflow: hidden; }
+  .wish-open .wish { transform: none; visibility: visible; }
+  .wish-open .scrim { opacity: 1; visibility: visible; }
+  .wish h2 { justify-content: flex-start; gap: 8px; font-size: 17px; }
+  .wish__close { display: block; margin-left: auto; border: 1px solid var(--line); background: none; border-radius: 6px; padding: 6px 12px; font-size: 13px; font-weight: 500; }
+  .wrow { align-items: center; gap: 10px; font-size: 14px; color: var(--ink); }
+  .wrow__img { display: block; flex: none; width: 44px; height: 58px; object-fit: cover; border-radius: 4px; background: var(--line); }
+  .wrow button { width: 36px; height: 36px; font-size: 18px; }
+  .wgroup > a { padding-block: 8px; font-size: 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wish, .scrim { transition: none; }
 }
