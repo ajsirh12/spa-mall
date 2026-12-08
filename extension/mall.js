@@ -11,8 +11,10 @@ const DEFAULT_PREFS = {
 // 확장 프로그램이 아닌 일반 웹 페이지로 열면 수집은 못 하고, 미리 수집해 둔 결과만 본다.
 const IN_EXTENSION = Boolean(globalThis.chrome?.runtime?.id);
 const GENDER_LABELS = { M: "남성", W: "여성", U: "공용" };
-// 한 번에 그리는 카드 수. 나머지는 "더 보기"로 이어서 그린다.
-const PAGE_SIZE = 120;
+// 한 번에 그리는 카드 수. 나머지는 스크롤이 끝에 가까워지면 이어서 그린다.
+const PAGE_SIZE = 60;
+// "더 보기" 버튼이 화면 아래 이만큼 안으로 들어오면 미리 다음 묶음을 그린다.
+const AUTO_LOAD_MARGIN = "800px";
 // 이 너비 아래에서는 수집 상태를 접고, 찜 목록을 아래에서 올라오는 패널로 보여 준다. mall.css의 기준과 같아야 한다.
 const NARROW = matchMedia("(max-width: 860px)");
 
@@ -115,14 +117,34 @@ function emptyMessage() {
   return "조건에 맞는 상품이 없습니다. 검색어를 줄이거나, 브랜드 선택을 늘리거나, 가격 범위를 넓히거나, 할인 중만·품절 제외를 꺼 보세요.";
 }
 
-function renderGrid() {
-  const list = sortProducts(filterProducts(categoryProducts(), currentFilter()), state.prefs.sort);
-  const label = CATEGORIES.find((c) => c.key === state.prefs.category).label;
-  const rest = Math.max(list.length - state.shown, 0);
-  $("count").textContent = `${label} · 상품 ${list.length}개`;
-  $("grid").innerHTML = list.length ? list.slice(0, state.shown).map(cardHtml).join("") : `<li class="empty">${emptyMessage()}</li>`;
+const visibleProducts = () => sortProducts(filterProducts(categoryProducts(), currentFilter()), state.prefs.sort);
+
+// "더 보기" 버튼이 화면 근처에 오면 다음 묶음을 그린다.
+const autoLoader = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) showMore(); }, { rootMargin: AUTO_LOAD_MARGIN });
+
+function renderMore(total) {
+  const rest = Math.max(total - state.shown, 0);
   $("more").hidden = rest === 0;
   $("more").textContent = `더 보기 (남은 ${rest}개)`;
+  // 버튼이 계속 화면 근처에 머물러 있으면 알림이 다시 오지 않으므로, 그릴 때마다 새로 지켜본다.
+  autoLoader.unobserve($("more"));
+  autoLoader.observe($("more"));
+}
+
+function renderGrid() {
+  const list = visibleProducts();
+  const label = CATEGORIES.find((c) => c.key === state.prefs.category).label;
+  $("count").textContent = `${label} · 상품 ${list.length}개`;
+  $("grid").innerHTML = list.length ? list.slice(0, state.shown).map(cardHtml).join("") : `<li class="empty">${emptyMessage()}</li>`;
+  renderMore(list.length);
+}
+
+// 이미 그린 카드는 그대로 두고 다음 묶음만 뒤에 붙인다.
+function showMore() {
+  const list = visibleProducts();
+  $("grid").insertAdjacentHTML("beforeend", list.slice(state.shown, state.shown + PAGE_SIZE).map(cardHtml).join(""));
+  state.shown += PAGE_SIZE;
+  renderMore(list.length);
 }
 
 // 찜을 바꿀 때 카드를 전부 다시 그리지 않고 해당 하트만 바꾼다.
@@ -217,7 +239,7 @@ function bindEvents() {
   $("minPrice").addEventListener("input", (e) => { setPrefs({ minPrice: priceOf(e.target) }); renderBrands(); renderFilterCount(); renderGrid(); });
   $("maxPrice").addEventListener("input", (e) => { setPrefs({ maxPrice: priceOf(e.target) }); renderBrands(); renderFilterCount(); renderGrid(); });
   $("query").addEventListener("input", (e) => { state.query = e.target.value; state.shown = PAGE_SIZE; renderCats(); renderBrands(); renderGrid(); });
-  $("more").addEventListener("click", () => { state.shown += PAGE_SIZE; renderGrid(); });
+  $("more").addEventListener("click", showMore);
   $("grid").addEventListener("click", (e) => {
     const heart = e.target.closest("[data-wish]");
     if (heart) toggleWish(heart.dataset.wish);
