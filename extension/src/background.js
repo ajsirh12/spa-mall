@@ -1,13 +1,11 @@
 // 수집 진행. 사용자가 "새로고침"을 누를 때만 실행한다.
-// 브랜드마다 탭 하나를 뒤에서 열고, 그 안에서 사이트의 상품 목록 API를 불러 받은 뒤 닫는다.
+// 탭을 열지 않고 백그라운드에서 각 브랜드의 상품 목록 API를 직접 부른다.
 import { BRANDS, BRAND_KEYS, CATEGORIES, GENDERS } from "./brands.js";
 import { fetchBrandItems } from "./fetch-items.js";
 import { toProducts } from "./parse.js";
 import { slotKey, decideSlotUpdate, markMissingWishes } from "./slots.js";
 import { loadAll, updateSlot, saveWishes } from "./store.js";
 
-const PAGE_LOAD_TIMEOUT_MS = 30000;
-const TAB_POLL_INTERVAL_MS = 300;
 const DELAY_BETWEEN_REQUESTS_MS = 700;
 const KEEP_ALIVE_INTERVAL_MS = 20000;
 
@@ -31,61 +29,31 @@ function broadcast() {
   chrome.runtime.sendMessage({ type: "status", status: status() }).catch(() => {});
 }
 
-async function openBrandTab(url) {
-  const tab = await chrome.tabs.create({ url, active: false });
-  const deadline = Date.now() + PAGE_LOAD_TIMEOUT_MS;
-  while (Date.now() < deadline) {
-    const current = await chrome.tabs.get(tab.id);
-    if (current.status === "complete") return tab.id;
-    await sleep(TAB_POLL_INTERVAL_MS);
-  }
-  await chrome.tabs.remove(tab.id).catch(() => {});
-  throw new Error("브랜드 사이트가 30초 안에 열리지 않았습니다");
-}
-
-async function fetchProducts(tabId, brand, gender, category) {
-  const [injection] = await chrome.scripting.executeScript({
-    target: { tabId },
-    func: fetchBrandItems,
-    args: [brand, BRANDS[brand].queries[gender][category]],
-  });
-  const result = injection?.result;
-  if (!result?.ok) throw new Error(result?.error ?? "응답을 받지 못했습니다");
+async function fetchProducts(brand, gender, category) {
+  const origin = new URL(BRANDS[brand].home).origin;
+  const result = await fetchBrandItems(brand, BRANDS[brand].queries[gender][category], origin);
+  if (!result.ok) throw new Error(result.error);
   return toProducts(brand, result.items, { gender, category, now: Date.now() });
 }
 
 async function collectBrand(brand) {
-  let tabId = null;
-  let openError;
-  try {
-    tabId = await openBrandTab(BRANDS[brand].home);
-  } catch (caught) {
-    openError = messageOf(caught);
-  }
+  for (const { gender, category, label } of TARGETS) {
+    if (job.stopRequested) break;
+    job.current = `${BRANDS[brand].name} ${label}`;
+    broadcast();
 
-  try {
-    for (const { gender, category, label } of TARGETS) {
-      if (job.stopRequested) break;
-      job.current = `${BRANDS[brand].name} ${label}`;
-      broadcast();
-
-      let items = null;
-      let error = openError;
-      if (tabId !== null) {
-        try {
-          items = await fetchProducts(tabId, brand, gender, category);
-        } catch (caught) {
-          error = messageOf(caught);
-        }
-      }
-      await updateSlot(slotKey(brand, gender, category), (prev) => decideSlotUpdate(prev, items, Date.now(), error));
-
-      job.done += 1;
-      broadcast();
-      await sleep(DELAY_BETWEEN_REQUESTS_MS);
+    let items = null;
+    let error;
+    try {
+      items = await fetchProducts(brand, gender, category);
+    } catch (caught) {
+      error = messageOf(caught);
     }
-  } finally {
-    if (tabId !== null) await chrome.tabs.remove(tabId).catch(() => {});
+    await updateSlot(slotKey(brand, gender, category), (prev) => decideSlotUpdate(prev, items, Date.now(), error));
+
+    job.done += 1;
+    broadcast();
+    await sleep(DELAY_BETWEEN_REQUESTS_MS);
   }
 }
 
@@ -111,27 +79,7 @@ async function runCollection() {
   }
 }
 
-// 임시 시험: 탭을 열지 않고 백그라운드에서 직접 요청해도 받아지는지 브랜드별로 남성 셔츠 목록 하나씩 받아 본다.
-// 결과를 확인한 뒤 이 함수, "probe" 메시지, 화면의 시험 버튼을 지운다.
-async function probeDirectFetch() {
-  const results = [];
-  const keepAlive = setInterval(() => chrome.runtime.getPlatformInfo(), KEEP_ALIVE_INTERVAL_MS);
-  try {
-    for (const brand of BRAND_KEYS) {
-      const result = await fetchBrandItems(brand, BRANDS[brand].queries.M.shirt, new URL(BRANDS[brand].home).origin);
-      results.push({ brand, ok: result.ok, detail: result.ok ? `${result.items.length}개` : result.error });
-    }
-  } finally {
-    clearInterval(keepAlive);
-  }
-  return results;
-}
-
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
-  if (message.type === "probe") {
-    probeDirectFetch().then(sendResponse, (error) => sendResponse([{ brand: "", ok: false, detail: messageOf(error) }]));
-    return true; // 응답을 나중에 보낸다
-  }
   if (message.type === "collect") {
     if (!job) runCollection(); // 오류는 runCollection 안에서 lastError로 기록한다
     sendResponse(status());

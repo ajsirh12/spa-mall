@@ -205,20 +205,6 @@ function bindEvents() {
     renderSync();
   });
   $("stop").addEventListener("click", () => chrome.runtime.sendMessage({ type: "stop" }));
-  // 임시 시험: 탭 없이 직접 요청이 되는지 본다. 결과를 확인한 뒤 지운다.
-  $("probe").addEventListener("click", async () => {
-    $("probe").disabled = true;
-    $("probeResult").textContent = "직접 요청 시험 중입니다. 1분쯤 걸립니다.";
-    try {
-      const results = await chrome.runtime.sendMessage({ type: "probe" });
-      $("probeResult").textContent = `직접 요청 시험 — ${results
-        .map(({ brand, ok, detail }) => `${BRANDS[brand]?.name ?? "전체"}: ${ok ? "성공" : "실패"} (${detail})`)
-        .join(" / ")}`;
-    } catch (error) {
-      $("probeResult").textContent = `직접 요청 시험을 하지 못했습니다: ${error instanceof Error ? error.message : String(error)}`;
-    }
-    $("probe").disabled = false;
-  });
 }
 
 function syncInputs() {

@@ -1,11 +1,11 @@
 /**
- * 브랜드 사이트의 탭 안에서 실행된다. 사이트가 상품 목록을 그릴 때 쓰는 자체 API를 같은 방식으로 부른다.
- * chrome.scripting으로 주입되므로 바깥 변수나 import를 쓰지 않고 이 함수 하나로 완결되어야 한다.
+ * 백그라운드에서 실행된다. 사이트가 상품 목록을 그릴 때 쓰는 자체 API를 같은 방식으로 부른다.
+ * 2026-12-08에 탭 없이도 여섯 브랜드 모두 받아지는 것을 확인해, 브랜드 탭에 주입하던 방식에서 바꿨다.
  *
  * @param {"uniqlo" | "spao" | "topten" | "zara" | "hm" | "musinsa"} brand
  * @param {object | number | Array<string | number>} query 유니클로는 { genderIds, classIds, categoryIds? },
  *   스파오는 카테고리 번호, 탑텐·자라·H&M·무신사는 카테고리 코드 목록(여러 목록을 합쳐 한 카테고리로 본다)
- * @param {string} [origin] 탭 밖(백그라운드)에서 부를 때 사이트 안 주소 앞에 붙일 출처. 탭 안에서는 비워 둔다.
+ * @param {string} [origin] "/"로 시작하는 사이트 안 주소 앞에 붙일 출처
  * @returns {Promise<{ ok: true, items: object[] } | { ok: false, error: string }>}
  */
 export async function fetchBrandItems(brand, query, origin = "") {
@@ -17,7 +17,7 @@ export async function fetchBrandItems(brand, query, origin = "") {
 
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   const getJson = async (url, init) => {
-    // 사이트 안 주소는 탭 안에서 쿠키가 함께 가므로, 탭 밖에서 부를 때도 같게 맞춘다.
+    // 사이트 안 주소는 사이트가 직접 부를 때처럼 쿠키를 함께 보낸다.
     const sameSite = url.startsWith("/");
     const response = await fetch(sameSite ? `${origin}${url}` : url, sameSite ? { ...init, credentials: "include" } : init);
     if (!response.ok) throw new Error(`사이트가 ${response.status} 응답을 돌려주었습니다`);

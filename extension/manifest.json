@@ -3,14 +3,12 @@
   "name": "SPA 모아보기",
   "version": "0.1.0",
   "description": "여러 SPA 브랜드 상품을 카테고리별로 한 화면에 모아 봅니다. 개인용.",
-  "permissions": ["storage", "unlimitedStorage", "scripting"],
+  "permissions": ["storage", "unlimitedStorage"],
   "host_permissions": [
     "https://www.uniqlo.com/*",
     "https://www.spao.com/*",
     "https://display-topten10.goodwearmall.com/*",
     "https://www.zara.com/*",
-    "https://www2.hm.com/*",
-    "https://www.musinsa.com/*",
     "https://api.hm.com/*",
     "https://api.musinsa.com/*"
   ],
