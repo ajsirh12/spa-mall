@@ -4,6 +4,9 @@ name: 수집하고 페이지 배포
 on:
   schedule:
     - cron: "0 21 * * *" # 매일 06:00 (한국 시간)
+  push: # 화면이나 수집 코드를 고쳐 올리면 바로 다시 배포한다
+    branches: [main]
+    paths: ["extension/**", ".github/workflows/collect.yml"]
   workflow_dispatch:
 
 permissions:
