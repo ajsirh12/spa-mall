@@ -1,0 +1,27 @@
+# 의존성
+node_modules/
+
+# 웹 스토어에 올리려고 묶은 패키지
+*.zip
+*.crx
+*.pem
+
+# 브라우저 검증 도구가 남기는 파일
+.playwright-mcp/
+
+# 비밀 값
+.env
+.env.*
+
+# 로그
+*.log
+
+# 운영체제·편집기
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+
+# Claude Code 개인 설정
+.claude/settings.local.json
