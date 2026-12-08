@@ -1,6 +1,7 @@
 import { BRANDS, BRAND_KEYS, CATEGORIES, GENDERS } from "./src/brands.js";
 import { flattenCategory, filterProducts, sortProducts, countByBrand, groupWishlist } from "./src/catalog.js";
 import { discountPercent } from "./src/parse.js";
+import { findSimilar } from "./src/similar.js";
 import { slotKey, markMissingWishes } from "./src/slots.js";
 import { loadAll, saveWishes, savePrefs } from "./src/store.js";
 
@@ -102,6 +103,7 @@ function cardHtml(p) {
         <img src="${safeUrl(p.imageUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer">
         ${badge ? `<span class="thumb__off">${badge}</span>` : ""}
         <span class="thumb__tag">${GENDER_LABELS[p.gender] ?? ""}</span>
+        <button type="button" class="thumb__sim" data-similar="${esc(p.id)}">비슷한 상품</button>
         <button type="button" class="heart" data-wish="${esc(p.id)}" aria-pressed="${wished}" aria-label="${esc(p.name)} 찜하기">${wished ? "♥" : "♡"}</button>
       </div>
       <div class="brand">${brandDot(p.brand)}${BRANDS[p.brand].name}</div>
@@ -149,7 +151,7 @@ function showMore() {
 
 // 찜을 바꿀 때 카드를 전부 다시 그리지 않고 해당 하트만 바꾼다.
 function renderHearts() {
-  for (const heart of $("grid").querySelectorAll("[data-wish]")) {
+  for (const heart of document.querySelectorAll("[data-wish]")) {
     const wished = Boolean(state.wishes[heart.dataset.wish]);
     heart.setAttribute("aria-pressed", wished);
     heart.textContent = wished ? "♥" : "♡";
@@ -209,6 +211,28 @@ function setWishOpen(open) {
   $("wishOpen").setAttribute("aria-expanded", open);
 }
 
+// 같은 카테고리의 다른 브랜드에서 이름이 닮은 상품을 창으로 보여 준다.
+function openSimilar(id) {
+  const list = categoryProducts();
+  const target = list.find((p) => p.id === id);
+  if (!target) return;
+  const found = findSimilar(target, list);
+  $("similarTitle").textContent = target.name;
+  $("similarNote").textContent = found.length
+    ? `${BRANDS[target.brand].name} ${won(target.price)} · 다른 브랜드에서 이름이 닮은 상품 ${found.length}개`
+    : "다른 브랜드에서 이름이 닮은 상품을 찾지 못했습니다.";
+  $("similarGrid").innerHTML = found.map(cardHtml).join("");
+  if (!$("similar").open) $("similar").showModal();
+  $("similar").scrollTop = 0;
+}
+
+function onCardClick(event) {
+  const heart = event.target.closest("[data-wish]");
+  if (heart) toggleWish(heart.dataset.wish);
+  const similar = event.target.closest("[data-similar]");
+  if (similar) openSimilar(similar.dataset.similar);
+}
+
 function toggleWish(id) {
   const { [id]: existing, ...rest } = state.wishes;
   const product = categoryProducts().find((p) => p.id === id);
@@ -240,10 +264,11 @@ function bindEvents() {
   $("maxPrice").addEventListener("input", (e) => { setPrefs({ maxPrice: priceOf(e.target) }); renderBrands(); renderFilterCount(); renderGrid(); });
   $("query").addEventListener("input", (e) => { state.query = e.target.value; state.shown = PAGE_SIZE; renderCats(); renderBrands(); renderGrid(); });
   $("more").addEventListener("click", showMore);
-  $("grid").addEventListener("click", (e) => {
-    const heart = e.target.closest("[data-wish]");
-    if (heart) toggleWish(heart.dataset.wish);
-  });
+  $("grid").addEventListener("click", onCardClick);
+  $("similarGrid").addEventListener("click", onCardClick);
+  $("similarClose").addEventListener("click", () => $("similar").close());
+  // 창 바깥(어두운 부분)을 누르면 닫는다.
+  $("similar").addEventListener("click", (e) => { if (e.target === $("similar")) $("similar").close(); });
   $("wish").addEventListener("click", (e) => {
     const remove = e.target.closest("[data-unwish]");
     if (remove) toggleWish(remove.dataset.unwish);
