@@ -117,7 +117,9 @@ button:disabled { cursor: default; opacity: 0.5; }
 .wish__total span:last-child { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
 
 /* 좁은 화면에서만 쓰는 것: 찜 목록 열기 버튼, 가림막, 닫기 버튼, 찜 목록의 작은 사진 */
-.fab, .scrim, .wish__close, .wrow__img { display: none; }
+.fab, .scrim, .wish__close, .wrow__img, .filtertoggle { display: none; }
+/* 넓은 화면에서는 묶음이 없는 것처럼 필터 줄에 그대로 놓인다 */
+.filters__more { display: contents; }
 
 @media (max-width: 860px) {
   .wrap { padding-inline: 12px; }
@@ -135,16 +137,21 @@ button:disabled { cursor: default; opacity: 0.5; }
   .status li { align-items: baseline; }
   .status b { white-space: nowrap; }
 
-  /* 필터: 브랜드는 옆으로 넘기는 한 줄, 그 아래 검색+정렬, 가격, 체크 */
-  .filters { gap: 10px; padding-block: 10px; }
+  /* 필터: 브랜드는 옆으로 넘기는 한 줄, 그 아래 검색+정렬+필터 버튼. 가격·체크는 버튼을 눌러야 펼쳐진다 */
+  .filters { gap: 10px 8px; padding-block: 10px; }
   .chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; width: calc(100% + 24px); margin-inline: -12px; padding-inline: 12px; }
   .chip { flex: none; padding-block: 7px; }
   .search { order: 1; flex: 1; min-width: 0; width: auto; padding: 8px 10px; }
-  .sort { order: 2; margin-left: 0; }
-  .sort select { padding: 8px; }
-  .range { order: 3; display: flex; width: 100%; }
+  .sort { order: 2; margin-left: 0; font-size: 0; gap: 0; } /* "정렬" 글자는 숨기고 선택 상자만 둔다 */
+  .sort select { padding: 8px 4px; font-size: 15px; }
+  .filtertoggle { order: 3; display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--line); background: var(--surface); border-radius: 6px; padding: 8px 12px; font-size: 15px; }
+  .filtertoggle[aria-expanded="true"] { border-color: var(--ink); font-weight: 500; }
+  .filtertoggle span:not(:empty) { min-width: 18px; padding-inline: 5px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-family: var(--font-num); font-size: 12px; font-weight: 600; text-align: center; }
+  .filters__more { display: none; order: 4; width: 100%; flex-wrap: wrap; gap: 10px 18px; padding: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+  .is-open > .filters__more { display: flex; }
+  .range { display: flex; width: 100%; }
   .range input { flex: 1; min-width: 0; width: auto; padding: 8px 10px; }
-  .check { order: 4; padding-block: 4px; }
+  .check { padding-block: 2px; }
 
   .main { grid-template-columns: minmax(0, 1fr); padding-bottom: 96px; }
   .grid { grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: 18px 10px; }

@@ -33,9 +33,11 @@
       <ul class="status" id="status" aria-label="브랜드별 수집 상태"></ul>
     </details>
 
-    <div class="filters">
+    <div class="filters" id="filters">
       <div class="chips" id="brands" role="group" aria-label="브랜드"></div>
       <input type="search" class="search" id="query" placeholder="이름 검색 (예: 와이드 데님)" aria-label="상품 이름 검색">
+      <button type="button" class="filtertoggle" id="filterToggle" aria-controls="filterMore" aria-expanded="false">필터<span id="filterCount"></span></button>
+      <div class="filters__more" id="filterMore">
       <div class="range" role="group" aria-label="가격 범위">
         가격
         <input type="number" id="minPrice" min="0" step="1000" inputmode="numeric" placeholder="최소" aria-label="최소 가격(원)">
@@ -45,6 +47,7 @@
       </div>
       <label class="check"><input type="checkbox" id="onlySale"> 할인 중만</label>
       <label class="check"><input type="checkbox" id="hideSoldOut"> 품절 제외</label>
+      </div>
       <label class="sort" for="sort">정렬
         <select id="sort">
           <option value="low">낮은 가격순</option>

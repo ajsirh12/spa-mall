@@ -83,6 +83,13 @@ function renderBrands() {
   ).join("");
 }
 
+// 좁은 화면에서는 가격·할인·품절 조건이 "필터" 버튼 뒤에 접혀 있어서, 켜 둔 조건 수를 버튼에 보여 준다.
+function renderFilterCount() {
+  const { minPrice, maxPrice, onlySale, hideSoldOut } = state.prefs;
+  const active = [minPrice !== null, maxPrice !== null, onlySale, hideSoldOut].filter(Boolean).length;
+  $("filterCount").textContent = active || "";
+}
+
 function cardHtml(p) {
   const percent = discountPercent(p);
   const badge = percent > 0 ? `-${percent}%` : p.onSale ? "할인" : "";
@@ -172,7 +179,7 @@ function renderSync() {
 }
 
 function render() {
-  renderGender(); renderCats(); renderStatus(); renderBrands(); renderGrid(); renderWish(); renderSync();
+  renderGender(); renderCats(); renderStatus(); renderBrands(); renderFilterCount(); renderGrid(); renderWish(); renderSync();
 }
 
 function setWishOpen(open) {
@@ -205,10 +212,10 @@ function bindEvents() {
     setPrefs({ brands: brands.includes(key) ? brands.filter((b) => b !== key) : [...brands, key] });
   });
   $("sort").addEventListener("change", (e) => { setPrefs({ sort: e.target.value }); renderGrid(); });
-  $("onlySale").addEventListener("change", (e) => { setPrefs({ onlySale: e.target.checked }); renderBrands(); renderGrid(); });
-  $("hideSoldOut").addEventListener("change", (e) => { setPrefs({ hideSoldOut: e.target.checked }); renderBrands(); renderGrid(); });
-  $("minPrice").addEventListener("input", (e) => { setPrefs({ minPrice: priceOf(e.target) }); renderBrands(); renderGrid(); });
-  $("maxPrice").addEventListener("input", (e) => { setPrefs({ maxPrice: priceOf(e.target) }); renderBrands(); renderGrid(); });
+  $("onlySale").addEventListener("change", (e) => { setPrefs({ onlySale: e.target.checked }); renderBrands(); renderFilterCount(); renderGrid(); });
+  $("hideSoldOut").addEventListener("change", (e) => { setPrefs({ hideSoldOut: e.target.checked }); renderBrands(); renderFilterCount(); renderGrid(); });
+  $("minPrice").addEventListener("input", (e) => { setPrefs({ minPrice: priceOf(e.target) }); renderBrands(); renderFilterCount(); renderGrid(); });
+  $("maxPrice").addEventListener("input", (e) => { setPrefs({ maxPrice: priceOf(e.target) }); renderBrands(); renderFilterCount(); renderGrid(); });
   $("query").addEventListener("input", (e) => { state.query = e.target.value; state.shown = PAGE_SIZE; renderCats(); renderBrands(); renderGrid(); });
   $("more").addEventListener("click", () => { state.shown += PAGE_SIZE; renderGrid(); });
   $("grid").addEventListener("click", (e) => {
@@ -219,6 +226,10 @@ function bindEvents() {
     const remove = e.target.closest("[data-unwish]");
     if (remove) toggleWish(remove.dataset.unwish);
     if (e.target.closest("[data-close]")) setWishOpen(false);
+  });
+  $("filterToggle").addEventListener("click", () => {
+    const open = $("filters").classList.toggle("is-open");
+    $("filterToggle").setAttribute("aria-expanded", open);
   });
   $("wishOpen").addEventListener("click", () => setWishOpen(true));
   $("scrim").addEventListener("click", () => setWishOpen(false));
@@ -246,6 +257,8 @@ async function init() {
   bindEvents();
   syncInputs();
   $("statusBox").open = !NARROW.matches;
+  // 넓은 화면에는 펼치는 줄이 없어서, 창을 넓히면 직접 펼쳐 줘야 한다.
+  NARROW.addEventListener("change", () => { $("statusBox").open = !NARROW.matches; });
   // 좁은 화면에서 스크롤하면 카테고리 줄만 위에 남도록, 그 윗줄의 높이를 스타일에 알려 준다.
   new ResizeObserver(([entry]) => document.documentElement.style.setProperty("--top-row", `${entry.target.offsetHeight}px`)).observe($("topRow"));
   render();
