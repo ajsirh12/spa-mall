@@ -40,9 +40,15 @@ jobs:
       - name: 이전 수집 결과 받기
         run: curl -fsSL -o extension/data.json "${{ steps.pages.outputs.base_url }}/data.json" || rm -f extension/data.json
 
+      # 코드를 올려서 다시 배포하는 경우에는 브랜드 사이트를 다시 부르지 않고 이전 결과를 그대로 쓴다.
       - name: 수집
         working-directory: extension
-        run: node scripts/collect.mjs
+        run: |
+          if [ "${{ github.event_name }}" = "push" ] && [ -f data.json ]; then
+            echo "이전 수집 결과를 그대로 씁니다."
+          else
+            node scripts/collect.mjs
+          fi
 
       - name: 페이지 묶기
         run: |
