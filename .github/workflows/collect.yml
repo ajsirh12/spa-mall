@@ -1,0 +1,55 @@
+# 매일 한 번 상품을 수집해 GitHub Pages로 내보낸다.
+name: 수집하고 페이지 배포
+
+on:
+  schedule:
+    - cron: "0 21 * * *" # 매일 06:00 (한국 시간)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - id: pages
+        uses: actions/configure-pages@v5
+
+      - name: 시험
+        working-directory: extension
+        run: npm test
+
+      # 실패한 목록은 이전 상품을 유지할 수 있게, 지금 배포된 결과를 먼저 받아 둔다. 첫 실행에는 없다.
+      - name: 이전 수집 결과 받기
+        run: curl -fsSL -o extension/data.json "${{ steps.pages.outputs.base_url }}/data.json" || rm -f extension/data.json
+
+      - name: 수집
+        working-directory: extension
+        run: node scripts/collect.mjs
+
+      - name: 페이지 묶기
+        run: |
+          mkdir _site
+          cp extension/mall.html _site/index.html
+          cp extension/mall.css extension/mall.js extension/data.json _site/
+          cp -r extension/src _site/src
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deploy
+        uses: actions/deploy-pages@v4
