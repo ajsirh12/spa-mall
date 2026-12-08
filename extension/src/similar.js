@@ -4,13 +4,21 @@ const DEFAULT_LIMIT = 12;
 // 이름이 똑같은 상품이 많은 브랜드가 결과를 독차지하지 않게 한다.
 const PER_BRAND_LIMIT = 4;
 // 이 값보다 덜 닮은 상품은 보여 주지 않는다. 실제 수집 데이터로 결과를 보며 정한 값이다.
-const MIN_SCORE = 0.3;
-// 옷의 생김새와 무관하게 이름에 붙는 말
-const NOISE = /우먼즈|맨즈|여성|남성|남녀공용|공용|유니섹스|women|men|unisex/g;
+// (0.2일 때 표본의 91%에서 결과가 하나 이상 나왔고, 더 낮추면 옷 종류가 다른 상품이 섞였다.)
+const MIN_SCORE = 0.2;
+
+// 옷의 생김새와 무관하게 이름에 붙는 것들
+const PRODUCT_CODE = /_[a-z0-9]+$/; // 스파오 품번: "..._SPJPG4TC24"
+const TAGS = /\[[^\]]*\]|\([^)]*\)/g; // "[한소희 PICK]", "(RE)", "(다리길이70~76cm)"
+const LINE_NAMES = /zw 컬렉션|zw collection|100%|\bgu(?=[가-힣])|[ab]$/g; // 브랜드 안의 라인 이름, 끝에 붙는 A/B 구분
+const AUDIENCE = /우먼즈|맨즈|여성|남성|남녀공용|공용|유니섹스|women|men|unisex/g;
 
 /** @param {string} name @returns {Set<string>} 이름을 두 글자씩 자른 조각 */
 function pieces(name) {
-  const text = name.toLowerCase().replace(NOISE, "").replace(/[^0-9a-z가-힣]/g, "");
+  const text = name.toLowerCase()
+    .replace(PRODUCT_CODE, "").replace(TAGS, " ").trim()
+    .replace(LINE_NAMES, " ").replace(AUDIENCE, "")
+    .replace(/[^0-9a-z가-힣]/g, "");
   const found = new Set();
   for (let i = 0; i < text.length - 1; i += 1) found.add(text.slice(i, i + 2));
   return found;
@@ -34,7 +42,7 @@ export function findSimilar(target, products, limit = DEFAULT_LIMIT) {
 
   const seenIn = new Map();
   for (const { set } of candidates) for (const piece of set) seenIn.set(piece, (seenIn.get(piece) ?? 0) + 1);
-  const weight = (piece) => Math.log((candidates.length + 1) / ((seenIn.get(piece) ?? 0) + 1)) ** 2;
+  const weight = (piece) => Math.log((candidates.length + 1) / ((seenIn.get(piece) ?? 0) + 1));
   const total = (set) => [...set].reduce((sum, piece) => sum + weight(piece), 0);
 
   const targetTotal = total(targetSet);

@@ -68,3 +68,21 @@ test("똑같이 닮았으면 싼 상품을 먼저 돌려준다", () => {
   ];
   assert.deepEqual(findSimilar(TARGET, pool).map((p) => p.id), ["hm:1", "zara:1"]);
 });
+
+test("품번·꼬리표·라인 이름은 닮음 판단에서 뺀다", () => {
+  const pool = [
+    product("spao:1", "[WARM] 와이드 데님 팬츠 (RE)_SPTJG4VG61"),
+    product("musinsa:1", "[한소희 PICK] 우먼즈 와이드 데님 팬츠"),
+    product("zara:1", "ZW 컬렉션 와이드 데님 팬츠"),
+    product("hm:1", "코튼 조거 팬츠"),
+    product("hm:2", "슬림 치노 팬츠"),
+  ];
+  assert.deepEqual(findSimilar(TARGET, pool).map((p) => p.id).sort(), ["musinsa:1", "spao:1", "zara:1"]);
+});
+
+test("드문 꾸밈말이 붙어 있어도 옷 종류가 같으면 찾는다", () => {
+  const filler = Array.from({ length: 20 }, (_, i) => product(`zara:${i}`, `코튼 조거 팬츠 ${i}`));
+  const pool = [...filler, product("hm:1", "큐롯 팬츠"), product("hm:2", "와이드 큐롯 팬츠")];
+  const ids = findSimilar(product("uniqlo:1", "헤링본 큐롯 팬츠"), pool).map((p) => p.id);
+  assert.deepEqual(ids, ["hm:1", "hm:2"]);
+});
