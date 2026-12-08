@@ -5,9 +5,10 @@
  * @param {"uniqlo" | "spao" | "topten" | "zara" | "hm" | "musinsa"} brand
  * @param {object | number | Array<string | number>} query 유니클로는 { genderIds, classIds, categoryIds? },
  *   스파오는 카테고리 번호, 탑텐·자라·H&M·무신사는 카테고리 코드 목록(여러 목록을 합쳐 한 카테고리로 본다)
+ * @param {string} [origin] 탭 밖(백그라운드)에서 부를 때 사이트 안 주소 앞에 붙일 출처. 탭 안에서는 비워 둔다.
  * @returns {Promise<{ ok: true, items: object[] } | { ok: false, error: string }>}
  */
-export async function fetchBrandItems(brand, query) {
+export async function fetchBrandItems(brand, query, origin = "") {
   const PAGE_SIZE = 100;
   const HM_PAGE_SIZE = 72; // H&M API가 허용하는 최대값
   const MAX_PAGES = 20;
@@ -16,7 +17,9 @@ export async function fetchBrandItems(brand, query) {
 
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   const getJson = async (url, init) => {
-    const response = await fetch(url, init);
+    // 사이트 안 주소는 탭 안에서 쿠키가 함께 가므로, 탭 밖에서 부를 때도 같게 맞춘다.
+    const sameSite = url.startsWith("/");
+    const response = await fetch(sameSite ? `${origin}${url}` : url, sameSite ? { ...init, credentials: "include" } : init);
     if (!response.ok) throw new Error(`사이트가 ${response.status} 응답을 돌려주었습니다`);
     return response.json();
   };
