@@ -25,3 +25,6 @@ desktop.ini
 
 # Claude Code 개인 설정
 .claude/settings.local.json
+
+# 수집 스크립트가 만드는 결과 파일
+data.json

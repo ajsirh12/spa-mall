@@ -1,19 +1,21 @@
 import { BRANDS, BRAND_KEYS, CATEGORIES, GENDERS } from "./src/brands.js";
 import { flattenCategory, filterProducts, sortProducts, countByBrand, groupWishlist } from "./src/catalog.js";
 import { discountPercent } from "./src/parse.js";
-import { slotKey } from "./src/slots.js";
+import { slotKey, markMissingWishes } from "./src/slots.js";
 import { loadAll, saveWishes, savePrefs } from "./src/store.js";
 
 const DEFAULT_PREFS = {
   gender: "all", category: "knit", brands: BRAND_KEYS, sort: "low",
   hideSoldOut: false, onlySale: false, minPrice: null, maxPrice: null,
 };
+// 확장 프로그램이 아닌 일반 웹 페이지로 열면 수집은 못 하고, 미리 수집해 둔 결과만 본다.
+const IN_EXTENSION = Boolean(globalThis.chrome?.runtime?.id);
 const GENDER_LABELS = { M: "남성", W: "여성", U: "공용" };
 // 한 번에 그리는 카드 수. 나머지는 "더 보기"로 이어서 그린다.
 const PAGE_SIZE = 120;
 
 // query(이름 검색어)와 shown(지금 그린 카드 수)은 저장하지 않는다.
-const state = { slots: {}, wishes: {}, prefs: DEFAULT_PREFS, run: { running: false }, query: "", shown: PAGE_SIZE };
+const state = { slots: {}, wishes: {}, prefs: DEFAULT_PREFS, run: { running: false }, query: "", shown: PAGE_SIZE, collectedAt: null };
 
 const $ = (id) => document.getElementById(id);
 const won = (n) => `${n.toLocaleString("ko-KR")}원`;
@@ -27,6 +29,7 @@ const safeUrl = (url) => (/^https:\/\//.test(url ?? "") ? esc(url) : "#");
 
 // 백그라운드가 응답하지 못해도 이미 저장된 상품은 볼 수 있어야 한다.
 function askBackground(message) {
+  if (!IN_EXTENSION) return Promise.resolve({ running: false });
   return chrome.runtime.sendMessage(message).catch(() => ({ running: false, error: "수집 기능에 연결하지 못했습니다. 확장 프로그램을 다시 불러와 주세요." }));
 }
 
@@ -148,6 +151,11 @@ function renderWish() {
 
 function renderSync() {
   const { run } = state;
+  if (!IN_EXTENSION) {
+    $("refresh").hidden = true;
+    $("syncText").textContent = run.error ?? (state.collectedAt ? `마지막 수집 ${when(state.collectedAt)}` : "");
+    return;
+  }
   $("refresh").disabled = run.running;
   $("stop").hidden = !run.running;
   if (run.running) {
@@ -217,10 +225,35 @@ function syncInputs() {
 }
 
 async function init() {
-  const stored = await loadAll();
+  if (IN_EXTENSION) await initExtension();
+  else await initWeb();
+
+  bindEvents();
+  syncInputs();
+  render();
+}
+
+function applyStored(stored) {
   state.slots = stored.slots;
   state.wishes = stored.wishes;
   state.prefs = { ...DEFAULT_PREFS, ...stored.prefs };
+}
+
+async function initWeb() {
+  try {
+    const stored = await loadAll();
+    applyStored(stored);
+    state.collectedAt = stored.collectedAt ?? null;
+    // 확장 프로그램에서는 수집이 끝날 때 하는 일을, 웹에서는 새 수집 결과를 읽을 때 한다.
+    state.wishes = markMissingWishes(stored.wishes, stored.slots);
+    saveWishes(state.wishes);
+  } catch (error) {
+    state.run = { running: false, error: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+async function initExtension() {
+  applyStored(await loadAll());
   state.run = await askBackground({ type: "getStatus" });
 
   chrome.storage.onChanged.addListener((changes) => {
@@ -232,10 +265,6 @@ async function init() {
   chrome.runtime.onMessage.addListener((message) => {
     if (message.type === "status") { state.run = message.status; renderSync(); }
   });
-
-  bindEvents();
-  syncInputs();
-  render();
 }
 
 init();
