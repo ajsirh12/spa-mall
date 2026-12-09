@@ -2,9 +2,10 @@
  * 백그라운드에서 실행된다. 사이트가 상품 목록을 그릴 때 쓰는 자체 API를 같은 방식으로 부른다.
  * 2026-12-08에 탭 없이도 여섯 브랜드 모두 받아지는 것을 확인해, 브랜드 탭에 주입하던 방식에서 바꿨다.
  *
- * @param {"uniqlo" | "spao" | "topten" | "zara" | "hm" | "musinsa"} brand
+ * @param {"uniqlo" | "spao" | "topten" | "zara" | "hm" | "musinsa" | "cos" | "arket"} brand
  * @param {object | number | Array<string | number>} query 유니클로는 { genderIds, classIds, categoryIds? },
- *   스파오는 카테고리 번호, 탑텐·자라·H&M·무신사는 카테고리 코드 목록(여러 목록을 합쳐 한 카테고리로 본다)
+ *   스파오는 카테고리 번호, 탑텐·자라·H&M·무신사는 카테고리 코드 목록(여러 목록을 합쳐 한 카테고리로 본다),
+ *   COS·아르켓은 사이트의 목록 경로("/men/knitwear") 목록
  * @param {string} [origin] "/"로 시작하는 사이트 안 주소 앞에 붙일 출처
  * @returns {Promise<{ ok: true, items: object[] } | { ok: false, error: string }>}
  */
@@ -22,6 +23,24 @@ export async function fetchBrandItems(brand, query, origin = "") {
     const response = await fetch(sameSite ? `${origin}${url}` : url, sameSite ? { ...init, credentials: "include" } : init);
     if (!response.ok) throw new Error(`사이트가 ${response.status} 응답을 돌려주었습니다`);
     return response.json();
+  };
+
+  // COS와 아르켓이 함께 쓰는 플랫폼. 목록 경로로 카테고리 번호를 찾고, 그 번호를 next로 넘겨 다음 쪽에서 다시 쓴다.
+  const GB_API = "/ko-kr/pub/ncp/gb/v1/dp/gbModule";
+  const gbPlatform = (appId) => async (target, offset, page, next) => {
+    // 브랜드 이름 헤더가 없으면 422로 거절한다.
+    const init = { headers: { accept: "application/json", "x-gb-app-id": appId, "x-device-type": "pc" } };
+    const sectId = next ?? (await getJson(`${GB_API}/sectId?globalUrl=${encodeURIComponent(target)}`, init)).data?.sectId;
+    if (!sectId) throw new Error(`카테고리를 찾지 못했습니다: ${target}`);
+    const json = await getJson(
+      `${GB_API}/categoryProductList?sectId=${sectId}&pageSize=${PAGE_SIZE}&pageNum=${page + 1}&sectDispGbcd=10&sectDispSiteCd=&preview=false&searchSort=disp_prty&isFilterYn=0`,
+      init,
+    );
+    const items = json.data?.itemList ?? [];
+    const total = json.data?.totalCount;
+    // 전체 개수를 모르면 첫 쪽만 받고도 다 받은 것으로 보게 된다.
+    if (typeof total !== "number") throw new Error(`전체 개수를 알 수 없습니다: ${target}`);
+    return { items, done: offset + items.length >= total, next: sectId };
   };
 
   // 목록 하나의 한 쪽을 받아 { items, done, next? }를 돌려준다. offset은 그 목록에서 지금까지 받은 개수, page는 0부터,
@@ -77,6 +96,8 @@ export async function fetchBrandItems(brand, query, origin = "") {
       if (hasNext && !String(nextPageUrl).startsWith(`${MUSINSA_API}/`)) throw new Error("다음 쪽 주소가 예상한 형식이 아닙니다");
       return { items: json.data?.list ?? [], done: !hasNext, next: nextPageUrl };
     },
+    cos: gbPlatform("cos"),
+    arket: gbPlatform("arket"),
   };
 
   try {

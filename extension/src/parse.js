@@ -141,7 +141,31 @@ function parseMusinsa(item, ctx) {
   };
 }
 
-const PARSERS = { uniqlo: parseUniqlo, spao: parseSpao, topten: parseTopten, zara: parseZara, hm: parseHm, musinsa: parseMusinsa };
+const GB_IMAGE_BASE = "https://image.thehyundai.com/";
+const GB_IMAGE_SIZE = "?RS=400x600&AR=0&SF=webp";
+
+// COS와 아르켓은 같은 플랫폼이라 항목 모양이 같다. 품번은 H&M처럼 앞 7자리가 상품, 뒤 3자리가 색상이다.
+const parseGb = (site) => (item, ctx) => {
+  const price = item.sellPrc ?? null;
+  const originalPrice = item.csmPrc > price ? item.csmPrc : null;
+  return {
+    productNo: item.articleNum,
+    colorGroup: item.articleNum ? String(item.articleNum).slice(0, HM_PRODUCT_DIGITS) : undefined,
+    name: item.slitmNm,
+    price,
+    originalPrice,
+    onSale: originalPrice !== null,
+    gender: ctx.gender,
+    soldOut: null,
+    imageUrl: item.listMainImg ? `${GB_IMAGE_BASE}${item.listMainImg}${GB_IMAGE_SIZE}` : "",
+    url: item.globalUrl ? `${site}${item.globalUrl}` : "",
+  };
+};
+
+const PARSERS = {
+  uniqlo: parseUniqlo, spao: parseSpao, topten: parseTopten, zara: parseZara, hm: parseHm, musinsa: parseMusinsa,
+  cos: parseGb("https://www.cos.com/ko-kr"), arket: parseGb("https://www.arket.com/ko-kr"),
+};
 
 // 같은 상품의 색상들을 카드 한 장으로 합친다. 대표는 살 수 있는 색상 중 가장 싼 것, 모두 품절이면 그중 가장 싼 것이다.
 function mergeColors(colors) {

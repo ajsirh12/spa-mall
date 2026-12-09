@@ -330,3 +330,42 @@ test("같은 상품이 두 번 오면 하나만 남긴다", () => {
 test("모르는 브랜드는 오류를 낸다", () => {
   assert.throws(() => toProducts("nobrand", [uniqloItem], ctx), /nobrand/);
 });
+
+// 2026-12-09에 COS 목록 API 응답에서 본 모양이다(쓰는 항목만 남김). 아르켓도 같은 플랫폼이다.
+const cosItem = {
+  slitmNm: "메리노 울 집업 후디",
+  sellPrc: 150000,
+  csmPrc: 150000,
+  listMainImg: "3/7/7/16/B2/hnm40B2167738_6.jpg",
+  globalUrl: "/men/knitwear/product.merino-wool-zip-up-hoodie-black.1350231003.html",
+  articleNum: "1350231003",
+};
+
+test("COS API 항목을 상품으로 바꾼다", () => {
+  const [p] = toProducts("cos", [cosItem], { ...ctx, category: "knit" });
+  assert.equal(p.id, "cos:1350231");
+  assert.equal(p.name, "메리노 울 집업 후디");
+  assert.equal(p.price, 150000);
+  assert.equal(p.originalPrice, null);
+  assert.equal(p.onSale, false);
+  assert.equal(p.gender, "M");
+  assert.equal(p.soldOut, null, "목록 API에 믿을 만한 품절 정보가 없다");
+  assert.equal(p.imageUrl, "https://image.thehyundai.com/3/7/7/16/B2/hnm40B2167738_6.jpg?RS=400x600&AR=0&SF=webp");
+  assert.equal(p.url, "https://www.cos.com/ko-kr/men/knitwear/product.merino-wool-zip-up-hoodie-black.1350231003.html");
+});
+
+test("COS는 품번 앞 7자리가 같은 색상을 합치고, 정가보다 싸면 할인으로 본다", () => {
+  const navy = { ...cosItem, articleNum: "1350231005", sellPrc: 105000 };
+  const products = toProducts("cos", [cosItem, navy], ctx);
+  assert.equal(products.length, 1);
+  assert.equal(products[0].colorCount, 2);
+  assert.equal(products[0].price, 105000);
+  assert.equal(products[0].originalPrice, 150000);
+  assert.equal(products[0].onSale, true);
+});
+
+test("아르켓은 같은 모양의 항목을 아르켓 주소로 바꾼다", () => {
+  const [p] = toProducts("arket", [{ ...cosItem, globalUrl: "/men/knitwear/product.a.1350231003.html" }], ctx);
+  assert.equal(p.id, "arket:1350231");
+  assert.equal(p.url, "https://www.arket.com/ko-kr/men/knitwear/product.a.1350231003.html");
+});

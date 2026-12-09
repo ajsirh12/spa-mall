@@ -1,10 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { collectSlots } from "../src/snapshot.js";
-import { BRAND_KEYS, CATEGORIES, GENDERS } from "../src/brands.js";
+import { BRAND_KEYS, CATEGORIES, GENDERS, hasList } from "../src/brands.js";
 
 const items = (n) => Array.from({ length: n }, (_, i) => ({ id: `x:${i}`, price: 1000 }));
-const SLOT_COUNT = BRAND_KEYS.length * CATEGORIES.length * GENDERS.length;
+// COS·아르켓에는 여성 맨투맨/후드 목록이 없다.
+const MISSING_LISTS = 2;
+const SLOT_COUNT = BRAND_KEYS.length * CATEGORIES.length * GENDERS.length - MISSING_LISTS;
 
 test("모든 브랜드·성별·카테고리를 한 번씩 수집한다", async () => {
   const calls = [];
@@ -15,6 +17,9 @@ test("모든 브랜드·성별·카테고리를 한 번씩 수집한다", async 
 
   assert.equal(calls.length, SLOT_COUNT);
   assert.equal(new Set(calls).size, SLOT_COUNT);
+  assert.ok(!calls.includes("cos:W:sweat"), "사이트에 없는 목록은 수집하지 않는다");
+  assert.equal(hasList("cos", "W", "sweat"), false);
+  assert.equal(hasList("cos", "M", "sweat"), true);
   assert.deepEqual(Object.keys(slots).sort(), [...calls].sort());
   assert.deepEqual(slots["uniqlo:M:knit"], { ok: true, count: 3, items: items(3), at: 500, error: null });
 });

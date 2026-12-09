@@ -1,4 +1,4 @@
-import { BRANDS, BRAND_KEYS, CATEGORIES, GENDERS } from "./src/brands.js";
+import { BRANDS, BRAND_KEYS, CATEGORIES, GENDERS, hasList } from "./src/brands.js";
 import { flattenCategory, filterProducts, sortProducts, countByBrand, groupWishlist } from "./src/catalog.js";
 import { discountPercent } from "./src/parse.js";
 import { findSimilar } from "./src/similar.js";
@@ -6,11 +6,13 @@ import { slotKey, markMissingWishes } from "./src/slots.js";
 import { loadAll, saveWishes, savePrefs } from "./src/store.js";
 
 const DEFAULT_PREFS = {
-  gender: "all", category: "knit", brands: BRAND_KEYS, sort: "low",
+  gender: "all", category: "knit", hiddenBrands: [], sort: "low",
   hideSoldOut: false, onlySale: false, minPrice: null, maxPrice: null,
 };
 // 확장 프로그램이 아닌 일반 웹 페이지로 열면 수집은 못 하고, 미리 수집해 둔 결과만 본다.
 const IN_EXTENSION = Boolean(globalThis.chrome?.runtime?.id);
+// 켠 브랜드를 저장하던 때에 있던 브랜드들
+const LEGACY_BRANDS = ["uniqlo", "spao", "topten", "zara", "hm", "musinsa"];
 const GENDER_LABELS = { M: "남성", W: "여성", U: "공용" };
 // 한 번에 그리는 카드 수. 나머지는 스크롤이 끝에 가까워지면 이어서 그린다.
 const PAGE_SIZE = 60;
@@ -44,7 +46,8 @@ function setPrefs(patch) {
   savePrefs(state.prefs);
 }
 
-const currentFilter = () => ({ ...state.prefs, query: state.query });
+const shownBrands = () => BRAND_KEYS.filter((key) => !state.prefs.hiddenBrands.includes(key));
+const currentFilter = () => ({ ...state.prefs, brands: shownBrands(), query: state.query });
 
 function categoryProducts(category = state.prefs.category) {
   return flattenCategory(state.slots, category);
@@ -63,6 +66,7 @@ function renderCats() {
 }
 
 function slotSummary(brandKey, gender) {
+  if (!hasList(brandKey, gender.key, state.prefs.category)) return `${gender.label} 목록 없음`;
   const slot = state.slots[slotKey(brandKey, gender.key, state.prefs.category)];
   if (!slot) return `${gender.label} 수집 전`;
   if (!slot.ok) return `<span class="fail">${gender.label} 실패: ${esc(slot.error)} (이전 ${slot.items.length}개 유지)</span>`;
@@ -82,7 +86,7 @@ function renderStatus() {
 function renderBrands() {
   const counts = countByBrand(filterProducts(categoryProducts(), { ...currentFilter(), brands: BRAND_KEYS }));
   $("brands").innerHTML = BRAND_KEYS.map((key) =>
-    `<button type="button" class="chip" data-v="${key}" aria-pressed="${state.prefs.brands.includes(key)}">${brandDot(key)}${BRANDS[key].name}<span class="n">${counts[key] ?? 0}</span></button>`,
+    `<button type="button" class="chip" data-v="${key}" aria-pressed="${!state.prefs.hiddenBrands.includes(key)}">${brandDot(key)}${BRANDS[key].name}<span class="n">${counts[key] ?? 0}</span></button>`,
   ).join("");
 }
 
@@ -254,8 +258,8 @@ function bindEvents() {
   onPick("gender", (gender) => setPrefs({ gender }));
   onPick("cats", (category) => setPrefs({ category }));
   onPick("brands", (key) => {
-    const { brands } = state.prefs;
-    setPrefs({ brands: brands.includes(key) ? brands.filter((b) => b !== key) : [...brands, key] });
+    const { hiddenBrands } = state.prefs;
+    setPrefs({ hiddenBrands: hiddenBrands.includes(key) ? hiddenBrands.filter((b) => b !== key) : [...hiddenBrands, key] });
   });
   $("sort").addEventListener("change", (e) => { setPrefs({ sort: e.target.value }); renderGrid(); });
   $("onlySale").addEventListener("change", (e) => { setPrefs({ onlySale: e.target.checked }); renderBrands(); renderFilterCount(); renderGrid(); });
@@ -314,7 +318,10 @@ async function init() {
 function applyStored(stored) {
   state.slots = stored.slots;
   state.wishes = stored.wishes;
-  state.prefs = { ...DEFAULT_PREFS, ...stored.prefs };
+  // 예전에는 켠 브랜드(brands)를 저장했다. 그러면 새로 추가한 브랜드가 꺼진 채로 나타나서, 끈 브랜드를 저장하도록 바꿨다.
+  const { brands, ...prefs } = stored.prefs;
+  const hiddenBrands = prefs.hiddenBrands ?? (brands ? LEGACY_BRANDS.filter((key) => !brands.includes(key)) : []);
+  state.prefs = { ...DEFAULT_PREFS, ...prefs, hiddenBrands };
 }
 
 async function initWeb() {

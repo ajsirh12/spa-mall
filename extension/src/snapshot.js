@@ -1,5 +1,5 @@
 // 브라우저 없이(Node에서) 모든 목록을 수집해 웹 화면이 읽을 결과를 만든다.
-import { BRANDS, BRAND_KEYS, CATEGORIES, GENDERS } from "./brands.js";
+import { BRANDS, BRAND_KEYS, CATEGORIES, GENDERS, hasList } from "./brands.js";
 import { fetchBrandItems } from "./fetch-items.js";
 import { toProducts } from "./parse.js";
 import { slotKey, decideSlotUpdate } from "./slots.js";
@@ -27,6 +27,7 @@ async function collectBrand(brand, previous, fetchOne, { now, delayMs }) {
   const collected = {};
   for (const { key: category } of CATEGORIES) {
     for (const { key: gender } of GENDERS) {
+      if (!hasList(brand, gender, category)) continue;
       const key = slotKey(brand, gender, category);
       let items = null;
       let error;

@@ -164,6 +164,62 @@ export const BRANDS = {
       },
     },
   },
+  // 아래 두 브랜드는 2026-12-09에 확인했다. 같은 플랫폼을 쓰고, 사이트 메뉴의 목록 경로로 찾는다.
+  // 두 곳 모두 여성 맨투맨/후드 목록이 없고, 목록 API에 믿을 만한 품절 정보가 없다.
+  cos: {
+    name: "COS",
+    home: "https://www.cos.com/ko-kr/",
+    hasSoldOut: false,
+    queries: {
+      M: {
+        outer: ["/men/coats-jackets"],
+        knit: ["/men/knitwear"],
+        sweat: ["/men/sweatshirts"],
+        tee: ["/men/t-shirts", "/men/polo-shirts"],
+        shirt: ["/men/shirts"],
+        pants: ["/men/trousers", "/men/jeans"],
+      },
+      W: {
+        outer: ["/women/coats-jackets"],
+        knit: ["/women/knitwear"],
+        tee: ["/women/t-shirts"],
+        shirt: ["/women/shirts"],
+        pants: ["/women/trousers", "/women/jeans"],
+      },
+    },
+  },
+  arket: {
+    name: "아르켓",
+    home: "https://www.arket.com/ko-kr/",
+    hasSoldOut: false,
+    queries: {
+      M: {
+        outer: ["/men/coats-jackets"],
+        knit: ["/men/knitwear"],
+        sweat: ["/men/sweatshirts-and-hoodies"],
+        tee: ["/men/t-shirts"],
+        shirt: ["/men/shirts"],
+        pants: ["/men/trousers", "/men/jeans"],
+      },
+      W: {
+        outer: ["/women/coats-jackets"],
+        knit: ["/women/knitwear"],
+        tee: ["/women/tops/t-shirts"],
+        shirt: ["/women/shirts-blouses"],
+        pants: ["/women/trousers", "/women/jeans"],
+      },
+    },
+  },
 };
 
 export const BRAND_KEYS = Object.keys(BRANDS);
+
+/**
+ * @param {string} brand
+ * @param {string} gender
+ * @param {string} category
+ * @returns {boolean} 브랜드 사이트에 이 성별·카테고리의 목록이 있는가
+ */
+export function hasList(brand, gender, category) {
+  return Boolean(BRANDS[brand].queries[gender][category]);
+}

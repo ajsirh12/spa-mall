@@ -10,7 +10,9 @@
     "https://display-topten10.goodwearmall.com/*",
     "https://www.zara.com/*",
     "https://api.hm.com/*",
-    "https://api.musinsa.com/*"
+    "https://api.musinsa.com/*",
+    "https://www.cos.com/*",
+    "https://www.arket.com/*"
   ],
   "background": { "service_worker": "src/background.js", "type": "module" },
   "action": { "default_title": "SPA 모아보기 열기" }

@@ -1,6 +1,6 @@
 // 수집 진행. 사용자가 "새로고침"을 누를 때만 실행한다.
 // 탭을 열지 않고 백그라운드에서 각 브랜드의 상품 목록 API를 직접 부른다.
-import { BRANDS, BRAND_KEYS, CATEGORIES, GENDERS } from "./brands.js";
+import { BRANDS, BRAND_KEYS, CATEGORIES, GENDERS, hasList } from "./brands.js";
 import { fetchBrandItems } from "./fetch-items.js";
 import { toProducts } from "./parse.js";
 import { slotKey, decideSlotUpdate, markMissingWishes } from "./slots.js";
@@ -39,6 +39,7 @@ async function fetchProducts(brand, gender, category) {
 async function collectBrand(brand) {
   for (const { gender, category, label } of TARGETS) {
     if (job.stopRequested) break;
+    if (!hasList(brand, gender, category)) continue;
     job.current = `${BRANDS[brand].name} ${label}`;
     broadcast();
 
@@ -58,7 +59,7 @@ async function collectBrand(brand) {
 }
 
 async function runCollection() {
-  job = { done: 0, total: BRAND_KEYS.length * TARGETS.length, current: "", stopRequested: false };
+  job = { done: 0, total: BRAND_KEYS.flatMap((brand) => TARGETS.filter((t) => hasList(brand, t.gender, t.category))).length, current: "", stopRequested: false };
   lastError = null;
   // 수집 중에 서비스 워커가 쉬는 것으로 판단되어 종료되지 않게 한다.
   const keepAlive = setInterval(() => chrome.runtime.getPlatformInfo(), KEEP_ALIVE_INTERVAL_MS);
