@@ -1,5 +1,5 @@
-import { BRANDS, BRAND_KEYS, CATEGORIES, GENDERS, hasList } from "./src/brands.js";
-import { flattenCategory, filterProducts, sortProducts, countByBrand, groupWishlist } from "./src/catalog.js";
+import { BRANDS, BRAND_GROUPS, BRAND_KEYS, CATEGORIES, GENDERS, hasList } from "./src/brands.js";
+import { flattenCategory, filterProducts, sortProducts, countByBrand, groupWishlist, brandPreset, hiddenForPreset } from "./src/catalog.js";
 import { discountPercent } from "./src/parse.js";
 import { findSimilar } from "./src/similar.js";
 import { slotKey, markMissingWishes } from "./src/slots.js";
@@ -27,6 +27,7 @@ const state = { slots: {}, wishes: {}, prefs: DEFAULT_PREFS, run: { running: fal
 const $ = (id) => document.getElementById(id);
 const won = (n) => `${n.toLocaleString("ko-KR")}원`;
 const when = (at) => new Date(at).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
+const GROUPED_BRANDS = BRAND_KEYS.map((key) => ({ key, group: BRANDS[key].group }));
 const brandDot = (key) => `<span class="dot" style="--c:var(--b-${key})"></span>`;
 
 // 수집한 글자는 브랜드 사이트에서 온 것이라 그대로 HTML에 넣지 않는다.
@@ -83,11 +84,25 @@ function renderStatus() {
   }).join("");
 }
 
+function brandTileHtml(key, count) {
+  const { name, logo } = BRANDS[key];
+  return `<button type="button" class="tile" data-v="${key}" aria-pressed="${!state.prefs.hiddenBrands.includes(key)}" aria-label="${esc(name)} ${count}개" title="${esc(name)}">
+    <img src="${logo}" alt="" data-brand="${key}"><span class="n">${count.toLocaleString("ko-KR")}</span></button>`;
+}
+
 function renderBrands() {
   const counts = countByBrand(filterProducts(categoryProducts(), { ...currentFilter(), brands: BRAND_KEYS }));
-  $("brands").innerHTML = BRAND_KEYS.map((key) =>
-    `<button type="button" class="chip" data-v="${key}" aria-pressed="${!state.prefs.hiddenBrands.includes(key)}">${brandDot(key)}${BRANDS[key].name}<span class="n">${counts[key] ?? 0}</span></button>`,
+  const { hiddenBrands } = state.prefs;
+  const preset = brandPreset(hiddenBrands, GROUPED_BRANDS);
+  $("brandGroups").innerHTML = [{ key: "all", label: "전체" }, ...BRAND_GROUPS].map(({ key, label }) =>
+    `<button type="button" data-v="${key}" aria-pressed="${preset === key}">${label}</button>`,
   ).join("");
+  $("brands").innerHTML = BRAND_GROUPS.map((group) => {
+    const keys = BRAND_KEYS.filter((key) => BRANDS[key].group === group.key);
+    const on = keys.filter((key) => !hiddenBrands.includes(key)).length;
+    return `<div class="lane"><span class="lane__name">${group.label}<span class="n">${on}/${keys.length}</span></span>
+      <div class="rail">${keys.map((key) => brandTileHtml(key, counts[key] ?? 0)).join("")}</div></div>`;
+  }).join("");
 }
 
 // 좁은 화면에서는 가격·할인·품절 조건이 "필터" 버튼 뒤에 접혀 있어서, 켜 둔 조건 수를 버튼에 보여 준다.
@@ -257,6 +272,7 @@ function bindEvents() {
   });
   onPick("gender", (gender) => setPrefs({ gender }));
   onPick("cats", (category) => setPrefs({ category }));
+  onPick("brandGroups", (preset) => setPrefs({ hiddenBrands: hiddenForPreset(preset, GROUPED_BRANDS) }));
   onPick("brands", (key) => {
     const { hiddenBrands } = state.prefs;
     setPrefs({ hiddenBrands: hiddenBrands.includes(key) ? hiddenBrands.filter((b) => b !== key) : [...hiddenBrands, key] });

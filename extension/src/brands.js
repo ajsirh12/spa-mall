@@ -1,4 +1,5 @@
-// 브랜드와 카테고리 설정. 브랜드를 추가할 때는 이 파일, parse.js의 PARSERS, fetch-items.js의 fetchers를 고친다.
+// 브랜드와 카테고리 설정. 브랜드를 추가할 때는 이 파일, parse.js의 PARSERS, fetch-items.js의 fetchers를 고치고,
+// logos/에 로고 파일을, mall.css에 브랜드 색(--b-이름)을 넣는다. 로고는 각 브랜드 공식 사이트의 머리글에서 가져왔다.
 // 유니클로·스파오 번호는 2026-11-30에 각 브랜드 사이트가 실제로 보내는 요청에서 확인한 값이다.
 
 export const CATEGORIES = [
@@ -31,6 +32,8 @@ const MUSINSA_PANTS = ["003002", "003004", "003008", "003007", "003006", "003009
 
 export const BRANDS = {
   uniqlo: {
+    group: "spa",
+    logo: "logos/uniqlo.svg",
     name: "유니클로",
     home: "https://www.uniqlo.com/kr/ko/",
     // 목록 API가 품절 여부를 주지 않는다.
@@ -56,6 +59,8 @@ export const BRANDS = {
     },
   },
   spao: {
+    group: "spa",
+    logo: "logos/spao.svg",
     name: "스파오",
     home: "https://www.spao.com/",
     hasSoldOut: true,
@@ -67,6 +72,8 @@ export const BRANDS = {
   },
   // 아래 세 브랜드의 번호는 2026-12-01에 확인했다. 한 카테고리에 사이트의 목록 여러 개를 합친다.
   topten: {
+    group: "spa",
+    logo: "logos/topten.svg",
     name: "탑텐",
     home: "https://display-topten10.goodwearmall.com/category/main/SSMA41",
     hasSoldOut: true,
@@ -91,6 +98,8 @@ export const BRANDS = {
     },
   },
   zara: {
+    group: "spa",
+    logo: "logos/zara.svg",
     name: "자라",
     home: "https://www.zara.com/kr/",
     hasSoldOut: true,
@@ -115,6 +124,8 @@ export const BRANDS = {
     },
   },
   hm: {
+    group: "spa",
+    logo: "logos/hm.svg",
     name: "H&M",
     home: "https://www2.hm.com/ko_kr/index.html",
     hasSoldOut: true,
@@ -140,6 +151,8 @@ export const BRANDS = {
   },
   // 2026-12-02에 확인했다. 여성 상품은 "무신사 스탠다드 우먼"이라는 별도 브랜드다.
   musinsa: {
+    group: "spa",
+    logo: "logos/musinsa.png",
     name: "무신사 스탠다드",
     home: "https://www.musinsa.com/brand/musinsastandard",
     hasSoldOut: true,
@@ -167,6 +180,8 @@ export const BRANDS = {
   // 아래 두 브랜드는 2026-12-09에 확인했다. 같은 플랫폼을 쓰고, 사이트 메뉴의 목록 경로로 찾는다.
   // 두 곳 모두 여성 맨투맨/후드 목록이 없고, 목록 API에 믿을 만한 품절 정보가 없다.
   cos: {
+    group: "premium",
+    logo: "logos/cos.svg",
     name: "COS",
     home: "https://www.cos.com/ko-kr/",
     hasSoldOut: false,
@@ -189,6 +204,8 @@ export const BRANDS = {
     },
   },
   arket: {
+    group: "premium",
+    logo: "logos/arket.svg",
     name: "아르켓",
     home: "https://www.arket.com/ko-kr/",
     hasSoldOut: false,
@@ -211,6 +228,12 @@ export const BRANDS = {
     },
   },
 };
+
+// 가격대가 비슷한 브랜드끼리의 묶음. 필터에서 묶음 단위로 켜고 끈다.
+export const BRAND_GROUPS = [
+  { key: "spa", label: "SPA" },
+  { key: "premium", label: "프리미엄" },
+];
 
 export const BRAND_KEYS = Object.keys(BRANDS);
 

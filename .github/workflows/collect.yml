@@ -56,6 +56,7 @@ jobs:
           cp extension/mall.html _site/index.html
           cp extension/mall.css extension/mall.js extension/data.json _site/
           cp -r extension/src _site/src
+          cp -r extension/logos _site/logos
 
       - uses: actions/upload-pages-artifact@v3
         with:

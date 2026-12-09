@@ -77,3 +77,27 @@ export function groupWishlist(wishes, brandOrder) {
     .map((group) => ({ ...group, subtotal: sum(group.items) }));
   return { groups, total: sum(groups.flatMap((group) => group.items)) };
 }
+
+/**
+ * 묶음 버튼 중 지금 선택과 딱 맞는 것을 찾는다.
+ * @param {string[]} hiddenBrands 끈 브랜드
+ * @param {Array<{ key: string, group: string }>} brands
+ * @returns {string | null} 끈 브랜드가 없으면 "all", 한 묶음만 켜져 있으면 그 묶음, 그 밖에는 null
+ */
+export function brandPreset(hiddenBrands, brands) {
+  const shown = brands.filter((brand) => !hiddenBrands.includes(brand.key));
+  if (shown.length === brands.length) return "all";
+  if (shown.length === 0) return null;
+  const group = shown[0].group;
+  const wholeGroup = brands.filter((brand) => brand.group === group);
+  return shown.length === wholeGroup.length && shown.every((brand) => brand.group === group) ? group : null;
+}
+
+/**
+ * @param {string} preset "all" 또는 묶음
+ * @param {Array<{ key: string, group: string }>} brands
+ * @returns {string[]} 그 묶음만 보려면 꺼야 하는 브랜드
+ */
+export function hiddenForPreset(preset, brands) {
+  return brands.filter((brand) => preset !== "all" && brand.group !== preset).map((brand) => brand.key);
+}

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { flattenCategory, filterProducts, sortProducts, countByBrand, groupWishlist } from "../src/catalog.js";
+import { flattenCategory, filterProducts, sortProducts, countByBrand, groupWishlist, brandPreset, hiddenForPreset } from "../src/catalog.js";
 
 const p = (over) => ({
   id: "uniqlo:1", brand: "uniqlo", name: "니트", price: 30000, originalPrice: null, onSale: false,
@@ -84,4 +84,31 @@ test("검색어는 이름에 모든 단어가 들어 있는 상품만 남기고,
   assert.deepEqual(ids("  denim 와이드 "), ["a"]);
   assert.deepEqual(ids("   "), ["a", "b", "c"]);
   assert.deepEqual(filterProducts(list, all).length, 3, "검색어가 없으면 거르지 않는다");
+});
+
+const GROUPED = [
+  { key: "uniqlo", group: "spa" }, { key: "zara", group: "spa" },
+  { key: "cos", group: "premium" }, { key: "arket", group: "premium" },
+];
+
+test("brandPreset은 끈 브랜드가 없으면 전체, 한 묶음만 켜져 있으면 그 묶음을 돌려준다", () => {
+  assert.equal(brandPreset([], GROUPED), "all");
+  assert.equal(brandPreset(["cos", "arket"], GROUPED), "spa");
+  assert.equal(brandPreset(["zara", "uniqlo"], GROUPED), "premium");
+});
+
+test("brandPreset은 묶음과 딱 맞지 않는 선택이면 null을 돌려준다", () => {
+  assert.equal(brandPreset(["zara"], GROUPED), null);
+  assert.equal(brandPreset(["zara", "cos", "arket"], GROUPED), null);
+  assert.equal(brandPreset(["uniqlo", "zara", "cos", "arket"], GROUPED), null);
+});
+
+test("brandPreset은 지금은 없는 브랜드가 끈 목록에 남아 있어도 무시한다", () => {
+  assert.equal(brandPreset(["gone"], GROUPED), "all");
+});
+
+test("hiddenForPreset은 전체면 아무것도 끄지 않고, 묶음이면 다른 묶음의 브랜드를 끈다", () => {
+  assert.deepEqual(hiddenForPreset("all", GROUPED), []);
+  assert.deepEqual(hiddenForPreset("premium", GROUPED), ["uniqlo", "zara"]);
+  assert.equal(brandPreset(hiddenForPreset("spa", GROUPED), GROUPED), "spa");
 });
