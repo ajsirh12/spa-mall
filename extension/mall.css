@@ -136,7 +136,10 @@ body:has(.similar[open]) { overflow: hidden; }
 .wrow a { min-width: 0; flex: 1; overflow-wrap: anywhere; color: inherit; text-decoration: none; }
 .wrow a:hover { text-decoration: underline; }
 .wrow .gone { color: var(--sale); flex: none; }
-.wrow .won { font-family: var(--font-num); font-variant-numeric: tabular-nums; flex: none; }
+.wrow .won { font-family: var(--font-num); font-variant-numeric: tabular-nums; flex: none; text-align: right; }
+.wrow .chg { display: block; font-size: 11.5px; }
+.wrow .chg--down { color: var(--sale); font-weight: 600; }
+.wrow .chg--down s { font-weight: 400; }
 .wrow button { border: 0; background: none; color: var(--muted); padding: 0 2px; flex: none; }
 .wgroup > a { align-self: flex-start; font-size: 12.5px; color: var(--accent); font-weight: 500; }
 .wish__total { border-top: 1px solid var(--line); padding-top: 12px; display: flex; justify-content: space-between; font-weight: 600; }
@@ -194,6 +197,7 @@ body:has(.similar[open]) { overflow: hidden; }
   /* 찜 목록: 아래 고정 버튼으로 여는 패널 */
   .fab { display: inline-flex; align-items: center; gap: 6px; position: fixed; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 10; border: 0; border-radius: 999px; padding: 12px 18px; background: var(--ink); color: var(--surface); font-weight: 600; box-shadow: 0 6px 20px rgb(0 0 0 / 0.25); }
   .fab span { font-family: var(--font-num); }
+  .fab--down::after { content: ""; position: absolute; right: 2px; top: 2px; width: 10px; height: 10px; border-radius: 50%; background: var(--sale); border: 2px solid var(--surface); }
   .scrim { display: block; position: fixed; inset: 0; z-index: 19; background: rgb(0 0 0 / 0.45); opacity: 0; visibility: hidden; transition: opacity 0.2s, visibility 0.2s; }
   .wish { position: fixed; inset: auto 0 0 0; z-index: 20; max-height: 82dvh; overflow-y: auto; overscroll-behavior: contain; border-width: 1px 0 0; border-radius: 16px 16px 0 0; padding: 18px 16px calc(20px + env(safe-area-inset-bottom)); transform: translateY(100%); visibility: hidden; transition: transform 0.25s ease, visibility 0.25s; }
   .wish-open { overflow: hidden; }

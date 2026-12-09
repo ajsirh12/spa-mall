@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { flattenCategory, filterProducts, sortProducts, countByBrand, groupWishlist, brandPreset, hiddenForPreset } from "../src/catalog.js";
+import { flattenCategory, filterProducts, sortProducts, countByBrand, groupWishlist, priceChange, brandPreset, hiddenForPreset } from "../src/catalog.js";
 
 const p = (over) => ({
   id: "uniqlo:1", brand: "uniqlo", name: "니트", price: 30000, originalPrice: null, onSale: false,
@@ -111,4 +111,14 @@ test("hiddenForPreset은 전체면 아무것도 끄지 않고, 묶음이면 다�
   assert.deepEqual(hiddenForPreset("all", GROUPED), []);
   assert.deepEqual(hiddenForPreset("premium", GROUPED), ["uniqlo", "zara"]);
   assert.equal(brandPreset(hiddenForPreset("spa", GROUPED), GROUPED), "spa");
+});
+
+test("priceChange는 찜했을 때보다 내렸으면 음수, 올랐으면 양수 차액을 돌려준다", () => {
+  assert.deepEqual(priceChange(p({ price: 49900, wishedPrice: 59900 })), { from: 59900, diff: -10000 });
+  assert.deepEqual(priceChange(p({ price: 35000, wishedPrice: 30000 })), { from: 30000, diff: 5000 });
+});
+
+test("priceChange는 가격이 그대로이거나 찜했을 때 가격을 모르면 null을 돌려준다", () => {
+  assert.equal(priceChange(p({ price: 30000, wishedPrice: 30000 })), null);
+  assert.equal(priceChange(p({ price: 30000 })), null);
 });

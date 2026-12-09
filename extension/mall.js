@@ -1,5 +1,5 @@
 import { BRANDS, BRAND_GROUPS, BRAND_KEYS, CATEGORIES, GENDERS, hasList } from "./src/brands.js";
-import { flattenCategory, filterProducts, sortProducts, countByBrand, groupWishlist, brandPreset, hiddenForPreset } from "./src/catalog.js";
+import { flattenCategory, filterProducts, sortProducts, countByBrand, groupWishlist, priceChange, brandPreset, hiddenForPreset } from "./src/catalog.js";
 import { discountPercent } from "./src/parse.js";
 import { findSimilar } from "./src/similar.js";
 import { slotKey, markMissingWishes } from "./src/slots.js";
@@ -177,12 +177,20 @@ function renderHearts() {
   }
 }
 
+// 찜했을 때와 가격이 달라졌으면 그때 가격과 차액. 색상마다 가격이 다른 상품은 대표 색상이 바뀐 것일 수 있어 "~"를 붙인다.
+function priceChangeHtml(item) {
+  const change = priceChange(item);
+  if (!change) return "";
+  const down = change.diff < 0;
+  return `<span class="chg${down ? " chg--down" : ""}"><s>${won(change.from)}</s> ${down ? "▼" : "▲"}${won(Math.abs(change.diff))}${item.priceVaries ? "~" : ""}</span>`;
+}
+
 function wishRowHtml(item) {
   return `<div class="wrow">
     ${item.imageUrl ? `<img class="wrow__img" src="${safeUrl(item.imageUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ""}
     <a href="${safeUrl(item.url)}" target="_blank" rel="noopener noreferrer">${esc(item.name)}</a>
     ${item.missing ? `<span class="gone">판매 종료 추정</span>` : ""}
-    <span class="won">${won(item.price)}</span>
+    <span class="won">${won(item.price)}${priceChangeHtml(item)}</span>
     <button type="button" data-unwish="${esc(item.id)}" aria-label="${esc(item.name)} 찜 해제">×</button>
   </div>`;
 }
@@ -192,6 +200,7 @@ function renderWish() {
   const { groups, total } = groupWishlist(items, BRAND_KEYS);
   const head = `<h2>찜한 상품 <span>${items.length}개</span><button type="button" class="wish__close" data-close>닫기</button></h2>`;
   $("wishCount").textContent = items.length;
+  $("wishOpen").classList.toggle("fab--down", items.some((item) => (priceChange(item)?.diff ?? 0) < 0));
   if (!items.length) {
     $("wish").innerHTML = `${head}<p class="wish__hint">상품의 ♡를 누르면 여기에 브랜드별로 모입니다. 결제는 각 브랜드 사이트에서 합니다.</p>`;
     return;
@@ -255,7 +264,7 @@ function onCardClick(event) {
 function toggleWish(id) {
   const { [id]: existing, ...rest } = state.wishes;
   const product = categoryProducts().find((p) => p.id === id);
-  state.wishes = existing ? rest : product ? { ...state.wishes, [id]: product } : state.wishes;
+  state.wishes = existing ? rest : product ? { ...state.wishes, [id]: { ...product, wishedPrice: product.price } } : state.wishes;
   saveWishes(state.wishes);
   renderHearts(); renderWish();
 }

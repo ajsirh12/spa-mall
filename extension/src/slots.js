@@ -51,7 +51,7 @@ export function decideSlotUpdate(prev, items, now, error) {
 }
 
 /**
- * 찜한 상품을 최신 수집 결과와 맞춘다. 다시 수집된 상품은 새 값으로 바꾸고,
+ * 찜한 상품을 최신 수집 결과와 맞춘다. 다시 수집된 상품은 새 값으로 바꾸되 찜했을 때 가격(wishedPrice)은 남기고,
  * 수집에 성공한 페이지에 없는 상품은 지우지 않고 missing으로 표시한다.
  * @param {Record<string, object>} wishes
  * @param {Record<string, { ok: boolean, items: object[] }>} slots
@@ -64,7 +64,9 @@ export function markMissingWishes(wishes, slots) {
     const genders = wish.gender === "M" || wish.gender === "W" ? [wish.gender] : ["M", "W"];
     const okSlots = genders.map((gender) => slots[slotKey(wish.brand, gender, wish.category)]).filter((slot) => slot?.ok);
     const fresh = okSlots.flatMap((slot) => slot.items).find((item) => item.id === id);
-    marked[id] = fresh ? { ...wish, ...fresh, missing: false } : { ...wish, missing: okSlots.length > 0 };
+    // 찜했을 때 가격을 저장하기 전에 찜한 상품은, 새 값으로 바꾸기 전의 가격을 기준으로 삼는다.
+    const wishedPrice = wish.wishedPrice ?? wish.price;
+    marked[id] = fresh ? { ...wish, ...fresh, wishedPrice, missing: false } : { ...wish, wishedPrice, missing: okSlots.length > 0 };
   }
   return marked;
 }

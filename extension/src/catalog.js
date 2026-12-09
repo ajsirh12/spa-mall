@@ -79,6 +79,16 @@ export function groupWishlist(wishes, brandOrder) {
 }
 
 /**
+ * 찜했을 때와 지금의 가격 차이.
+ * @param {{ price: number, wishedPrice?: number }} wish
+ * @returns {{ from: number, diff: number } | null} diff는 내렸으면 음수. 그대로이거나 찜했을 때 가격을 모르면 null
+ */
+export function priceChange(wish) {
+  if (typeof wish.wishedPrice !== "number" || wish.wishedPrice === wish.price) return null;
+  return { from: wish.wishedPrice, diff: wish.price - wish.wishedPrice };
+}
+
+/**
  * 묶음 버튼 중 지금 선택과 딱 맞는 것을 찾는다.
  * @param {string[]} hiddenBrands 끈 브랜드
  * @param {Array<{ key: string, group: string }>} brands

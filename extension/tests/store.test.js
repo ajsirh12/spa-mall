@@ -112,3 +112,20 @@ test("색상을 합쳐 카드 수가 줄어도 색상 수가 그대로면 급감
   const shrunk = decideSlotUpdate(next, items(4).map((item) => ({ ...item, colorCount: 4 })), 600);
   assert.equal(shrunk.ok, false, "합친 뒤에도 색상 수가 절반 아래로 줄면 급감이다");
 });
+
+test("찜한 상품의 가격이 바뀌어도 찜했을 때 가격은 그대로 둔다", () => {
+  const wishes = { "uniqlo:1": { id: "uniqlo:1", brand: "uniqlo", category: "knit", price: 9999, wishedPrice: 12000 } };
+  const marked = markMissingWishes(wishes, { "uniqlo:M:knit": okSlot(3) });
+  assert.equal(marked["uniqlo:1"].price, 1000);
+  assert.equal(marked["uniqlo:1"].wishedPrice, 12000);
+});
+
+test("찜했을 때 가격이 없는 예전 찜은 지금 저장된 가격을 기준으로 삼는다", () => {
+  const wishes = {
+    "uniqlo:1": { id: "uniqlo:1", brand: "uniqlo", category: "knit", price: 9999 },
+    "uniqlo:99": { id: "uniqlo:99", brand: "uniqlo", category: "knit", price: 5000 },
+  };
+  const marked = markMissingWishes(wishes, { "uniqlo:M:knit": okSlot(3) });
+  assert.equal(marked["uniqlo:1"].wishedPrice, 9999);
+  assert.equal(marked["uniqlo:99"].wishedPrice, 5000, "수집 결과에 없는 상품도 기준을 남긴다");
+});
