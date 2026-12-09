@@ -162,9 +162,60 @@ const parseGb = (site) => (item, ctx) => {
   };
 };
 
+const MD_GENDERS = { WOMEN: "W", MEN: "M" };
+const MD_IMAGE_WIDTH = "&w=400";
+const MD_REFERENCE = /l\d+$/;
+const amounts = (values) => values.map(Number).filter((value) => value > 0);
+
+// fetch-items가 색상마다 한 항목으로 펼쳐 준 것을 받는다. 가격은 사이즈마다 글자로 들어 있다.
+function parseMassimoDutti(item, ctx) {
+  const prices = amounts(item.sizes.map((size) => size.price));
+  const price = prices.length ? Math.min(...prices) : null;
+  const regular = Math.max(0, ...amounts(item.sizes.map((size) => size.oldPrice)));
+  const originalPrice = regular > price ? regular : null;
+  // 같은 옷이 색상마다 다른 상품 번호로 올라와 있기도 해서, 주소 끝의 품번("l00904214")으로 묶는다.
+  const reference = MD_REFERENCE.exec(item.productUrl ?? "")?.[0] ?? String(item.id);
+  return {
+    productNo: `${reference}-${item.colorId}`,
+    colorGroup: reference,
+    name: item.name,
+    price,
+    originalPrice,
+    onSale: originalPrice !== null,
+    gender: MD_GENDERS[item.section] ?? ctx.gender,
+    soldOut: !item.sizes.some((size) => size.isBuyable),
+    imageUrl: item.image ? `${item.image}${MD_IMAGE_WIDTH}` : "",
+    url: `https://www.massimodutti.com/kr/${item.productUrl}?pelement=${item.id}`,
+  };
+}
+
+// 색상마다 상품이 따로 있고 이름 끝에 "_Black"이나 " - Gray"처럼 색상이 붙는다.
+const POTTERY_COLOR_SUFFIX = /(?:_| - )[^_-]+$/;
+
+function parsePottery(item, ctx) {
+  const fullName = item.name ?? "";
+  const name = fullName.replace(POTTERY_COLOR_SUFFIX, "") || fullName;
+  const price = item.price?.price ?? null;
+  const originalPrice = item.price?.wishPrice > price ? item.price.wishPrice : null;
+  return {
+    productNo: item.code,
+    // 남성관과 여성관에 이름이 같은 다른 상품이 있다.
+    colorGroup: name ? `${ctx.gender}|${name}` : undefined,
+    name,
+    price,
+    originalPrice,
+    onSale: originalPrice !== null,
+    gender: ctx.gender,
+    soldOut: item.soldOutYn === "Y",
+    imageUrl: item.representationImage ?? "",
+    url: `https://www.kolonmall.com/Product/${item.code}`,
+  };
+}
+
 const PARSERS = {
   uniqlo: parseUniqlo, spao: parseSpao, topten: parseTopten, zara: parseZara, hm: parseHm, musinsa: parseMusinsa,
   cos: parseGb("https://www.cos.com/ko-kr"), arket: parseGb("https://www.arket.com/ko-kr"),
+  massimodutti: parseMassimoDutti, pottery: parsePottery,
 };
 
 // 같은 상품의 색상들을 카드 한 장으로 합친다. 대표는 살 수 있는 색상 중 가장 싼 것, 모두 품절이면 그중 가장 싼 것이다.

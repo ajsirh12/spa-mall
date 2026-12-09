@@ -4,8 +4,8 @@ import { collectSlots } from "../src/snapshot.js";
 import { BRAND_KEYS, CATEGORIES, GENDERS, hasList } from "../src/brands.js";
 
 const items = (n) => Array.from({ length: n }, (_, i) => ({ id: `x:${i}`, price: 1000 }));
-// COS·아르켓에는 여성 맨투맨/후드 목록이 없다.
-const MISSING_LISTS = 2;
+// COS·아르켓에는 여성 맨투맨/후드 목록이 없고, 마시모두띠에는 남녀 모두 없다.
+const MISSING_LISTS = 4;
 const SLOT_COUNT = BRAND_KEYS.length * CATEGORIES.length * GENDERS.length - MISSING_LISTS;
 
 test("모든 브랜드·성별·카테고리를 한 번씩 수집한다", async () => {

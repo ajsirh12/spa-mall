@@ -369,3 +369,77 @@ test("아르켓은 같은 모양의 항목을 아르켓 주소로 바꾼다", ()
   assert.equal(p.id, "arket:1350231");
   assert.equal(p.url, "https://www.arket.com/ko-kr/men/knitwear/product.a.1350231003.html");
 });
+
+const potteryItem = {
+  code: "K1786283792282031NO01",
+  name: "Comfort Shirt_Light Green",
+  representationImage: "https://images.kolonmall.com/Prod_Img/a_LS1.jpg",
+  soldOutYn: "N",
+  price: { price: 159000, wishPrice: 159000, discountRate: 0 },
+};
+
+test("포터리 항목을 상품으로 바꾸고, 이름 끝의 색상 표기는 뗀다", () => {
+  const [p] = toProducts("pottery", [potteryItem], { ...ctx, category: "shirt" });
+  assert.equal(p.id, "pottery:M|Comfort Shirt", "남성관과 여성관에 같은 이름이 있어 성별을 함께 넣는다");
+  assert.equal(p.name, "Comfort Shirt");
+  assert.equal(p.price, 159000);
+  assert.equal(p.originalPrice, null);
+  assert.equal(p.gender, "M");
+  assert.equal(p.soldOut, false);
+  assert.equal(p.imageUrl, "https://images.kolonmall.com/Prod_Img/a_LS1.jpg");
+  assert.equal(p.url, "https://www.kolonmall.com/Product/K1786283792282031NO01");
+});
+
+test("포터리는 색상만 다른 상품을 합치고, 할인과 품절을 읽는다", () => {
+  const navy = { ...potteryItem, code: "K2", name: "Comfort Shirt_Navy", soldOutYn: "Y", price: { price: 111300, wishPrice: 159000 } };
+  const [p, ...rest] = toProducts("pottery", [potteryItem, navy], ctx);
+  assert.equal(rest.length, 0);
+  assert.equal(p.colorCount, 2);
+  assert.equal(p.price, 159000, "품절이 아닌 색상이 대표다");
+  const [sale] = toProducts("pottery", [navy], ctx);
+  assert.equal(sale.originalPrice, 159000);
+  assert.equal(sale.soldOut, true);
+});
+
+// fetch-items가 flattenMassimoDutti로 펼쳐 준 모양
+const mdItem = {
+  id: 70854232, name: "코튼 블렌드 니트 집업 카디건", productUrl: "코튼-블렌드-니트-집업-카디건-l00904214", section: "MEN", colorId: "533",
+  sizes: [{ price: "129000", oldPrice: null, isBuyable: false }, { price: "129000", oldPrice: null, isBuyable: true }],
+  image: "https://static.massimodutti.net/a/533.jpg?ts=2",
+};
+
+test("마시모두띠 항목을 상품으로 바꾼다", () => {
+  const [p] = toProducts("massimodutti", [mdItem], { ...ctx, gender: "W", category: "knit" });
+  assert.equal(p.id, "massimodutti:l00904214");
+  assert.equal(p.name, "코튼 블렌드 니트 집업 카디건");
+  assert.equal(p.price, 129000);
+  assert.equal(p.originalPrice, null);
+  assert.equal(p.gender, "M", "요청한 성별이 아니라 상품의 구분을 따른다");
+  assert.equal(p.soldOut, false, "살 수 있는 사이즈가 하나라도 있으면 품절이 아니다");
+  assert.equal(p.imageUrl, "https://static.massimodutti.net/a/533.jpg?ts=2&w=400");
+  assert.equal(p.url, "https://www.massimodutti.com/kr/코튼-블렌드-니트-집업-카디건-l00904214?pelement=70854232");
+});
+
+test("마시모두띠는 색상을 합치고, 할인과 품절을 읽는다", () => {
+  const navy = { ...mdItem, colorId: "401", sizes: [{ price: "99000", oldPrice: "129000", isBuyable: false }], image: "" };
+  const [p, ...rest] = toProducts("massimodutti", [mdItem, navy], ctx);
+  assert.equal(rest.length, 0);
+  assert.equal(p.colorCount, 2);
+  // 같은 옷이 색상마다 다른 상품 번호로 올라와 있기도 하다.
+  const sameClothes = toProducts("massimodutti", [mdItem, { ...mdItem, id: 63726069 }, { ...navy, id: 63726069 }], ctx);
+  assert.equal(sameClothes.length, 1);
+  assert.equal(sameClothes[0].colorCount, 2);
+  const [sale] = toProducts("massimodutti", [navy], ctx);
+  assert.equal(sale.price, 99000);
+  assert.equal(sale.originalPrice, 129000);
+  assert.equal(sale.soldOut, true);
+  assert.equal(sale.imageUrl, "");
+});
+
+test("포터리 이름 끝에 색상이 \" - Gray\"처럼 붙은 경우도 뗀다", () => {
+  const gray = { ...potteryItem, code: "K3", name: "Short Sleeve Basic T-Shirt - Gray" };
+  const blue = { ...potteryItem, code: "K4", name: "Short Sleeve Basic T-Shirt - Blue" };
+  const products = toProducts("pottery", [gray, blue], ctx);
+  assert.deepEqual(products.map((p) => p.name), ["Short Sleeve Basic T-Shirt"]);
+  assert.equal(products[0].colorCount, 2);
+});

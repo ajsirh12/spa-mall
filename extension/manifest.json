@@ -12,7 +12,9 @@
     "https://api.hm.com/*",
     "https://api.musinsa.com/*",
     "https://www.cos.com/*",
-    "https://www.arket.com/*"
+    "https://www.arket.com/*",
+    "https://www.massimodutti.com/*",
+    "https://www.kolonmall.com/*"
   ],
   "background": { "service_worker": "src/background.js", "type": "module" },
   "action": { "default_title": "SPA 모아보기 열기" }

@@ -104,3 +104,78 @@ test("COS 응답에 전체 개수가 없으면 일부만 받고 끝내지 않고
 
   assert.deepEqual(result, { ok: false, error: "전체 개수를 알 수 없습니다: /men/knitwear" });
 });
+
+const kolonPage = (codes, total) => `<script>push({"results":[${codes.map((code) => `{"__typename":"productResult","code":"${code}","name":"${code.startsWith("S") ? "Relaxed Sweat Shirt" : "Classic T-shirt"}_Black"}`).join(",")}],"totalCount":${total}})</script>`;
+
+test("포터리는 코오롱몰 목록 페이지를 쪽마다 받아 상품을 꺼낸다", async () => {
+  const urls = [];
+  globalThis.fetch = async (url) => {
+    urls.push(url);
+    const second = url.endsWith("page=2");
+    return { ok: true, text: async () => kolonPage(second ? ["T61"] : Array.from({ length: 60 }, (_, i) => `T${i}`), 61) };
+  };
+
+  const result = await fetchBrandItems("pottery", ["pottery/List/133020000274"], "https://www.kolonmall.com");
+
+  assert.equal(result.ok, true);
+  assert.equal(result.items.length, 61);
+  assert.deepEqual(urls, ["https://www.kolonmall.com/Brands/pottery/List/133020000274?page=1", "https://www.kolonmall.com/Brands/pottery/List/133020000274?page=2"]);
+});
+
+test("포터리의 섞인 목록은 이름으로 골라내되, 고른 것이 없는 쪽이 있어도 끝까지 받는다", async () => {
+  let calls = 0;
+  globalThis.fetch = async (url) => {
+    calls += 1;
+    const second = url.endsWith("page=2");
+    return { ok: true, text: async () => kolonPage(second ? ["S1", "T61"] : Array.from({ length: 60 }, (_, i) => `T${i}`), 62) };
+  };
+
+  const result = await fetchBrandItems("pottery", [{ list: "pottery/List/133020000274", namePattern: "Sweat|Hood" }], "https://www.kolonmall.com");
+
+  assert.equal(calls, 2);
+  assert.deepEqual(result.items.map((item) => item.code), ["S1"]);
+});
+
+test("포터리 페이지에 전체 개수가 없으면 실패로 돌려준다", async () => {
+  globalThis.fetch = async () => ({ ok: true, text: async () => "<html>점검 중</html>" });
+
+  const result = await fetchBrandItems("pottery", ["pottery/List/1"], "https://www.kolonmall.com");
+
+  assert.deepEqual(result, { ok: false, error: "전체 개수를 알 수 없습니다: pottery/List/1" });
+});
+
+test("마시모두띠는 상품 번호를 받은 뒤 30개씩 묶어 상세를 받는다", async () => {
+  const urls = [];
+  const ids = Array.from({ length: 31 }, (_, i) => 1000 + i);
+  globalThis.fetch = async (url) => {
+    urls.push(url);
+    if (url.includes("/category/")) return { ok: true, json: async () => ({ productIds: ids }) };
+    const asked = new URL(url).searchParams.get("productIds").split(",");
+    return { ok: true, json: async () => ({ products: asked.map((id) => ({ id: Number(id), name: "코트", detail: { colors: [{ id: "800", sizes: [] }, { id: "401", sizes: [] }] } })) }) };
+  };
+
+  const result = await fetchBrandItems("massimodutti", [1150001], "https://www.massimodutti.com");
+
+  assert.equal(result.ok, true);
+  assert.equal(result.items.length, 62, "색상마다 한 항목");
+  assert.equal(urls.length, 3);
+  assert.ok(urls[0].startsWith("https://www.massimodutti.com/itxrest/3/catalog/store/35009516/30359499/category/1150001/product?"), urls[0]);
+  assert.equal(new URL(urls[1]).searchParams.get("productIds").split(",").length, 30);
+  assert.equal(new URL(urls[2]).searchParams.get("productIds"), "1030");
+});
+
+test("마시모두띠가 상품 번호 목록을 주지 않으면 실패로 돌려준다", async () => {
+  globalThis.fetch = async () => ({ ok: true, json: async () => ({}) });
+
+  const result = await fetchBrandItems("massimodutti", [1], "https://www.massimodutti.com");
+
+  assert.deepEqual(result, { ok: false, error: "상품 번호 목록을 받지 못했습니다: 1" });
+});
+
+test("마시모두띠 상세 응답에 상품 목록이 없으면 일부만 받은 채 성공으로 끝내지 않는다", async () => {
+  globalThis.fetch = async (url) => ({ ok: true, json: async () => (url.includes("/category/") ? { productIds: [1, 2] } : {}) });
+
+  const result = await fetchBrandItems("massimodutti", [7], "https://www.massimodutti.com");
+
+  assert.deepEqual(result, { ok: false, error: "상품 상세를 받지 못했습니다: 7" });
+});

@@ -18,6 +18,8 @@
   --b-musinsa: #7a5cc0;
   --b-cos: #b06a12;
   --b-arket: #17879a;
+  --b-massimodutti: #8a5a44;
+  --b-pottery: #5f7a2f;
   --logo-bg: #ffffff;
   --logo-ink: #5d6878;
   --font-body: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
@@ -28,7 +30,7 @@
   :root {
     --bg: #10141b; --surface: #19202b; --ink: #e9edf3; --muted: #97a2b3; --line: #2c3544;
     --accent: #8fa9f2; --accent-ink: #0e1420; --accent-soft: #222d47; --sale: #ff8a75; --ok: #63c794;
-    --b-uniqlo: #f0675f; --b-spao: #6f9bee; --b-topten: #4fbf8c; --b-zara: #a3aab6; --b-hm: #e282ae; --b-musinsa: #a892e6; --b-cos: #e3a455; --b-arket: #5cc3d3;
+    --b-uniqlo: #f0675f; --b-spao: #6f9bee; --b-topten: #4fbf8c; --b-zara: #a3aab6; --b-hm: #e282ae; --b-musinsa: #a892e6; --b-cos: #e3a455; --b-arket: #5cc3d3; --b-massimodutti: #cf9d86; --b-pottery: #a9c470;
     color-scheme: dark;
   }
 }

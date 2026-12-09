@@ -30,6 +30,10 @@ const MUSINSA_WOMEN = "musinsastandardwoman";
 // 남성 바지는 2,000개가 넘어 한 목록으로 다 받지 못하므로 하위 분류로 나눈다.
 const MUSINSA_PANTS = ["003002", "003004", "003008", "003007", "003006", "003009"];
 
+const pottery = (number) => `pottery/List/133020000${number}`;
+const potteryWomen = (number) => `potterywomen/List/133020000${number}`;
+const POTTERY_SWEAT = "Sweat|Hood";
+
 export const BRANDS = {
   uniqlo: {
     group: "spa",
@@ -224,6 +228,58 @@ export const BRANDS = {
         tee: ["/women/tops/t-shirts"],
         shirt: ["/women/shirts-blouses"],
         pants: ["/women/trousers", "/women/jeans"],
+      },
+    },
+  },
+  // 아래 두 브랜드는 2026-12-09에 확인했다.
+  massimodutti: {
+    group: "premium",
+    logo: "logos/massimodutti.svg",
+    name: "마시모두띠",
+    home: "https://www.massimodutti.com/kr/",
+    hasSoldOut: true,
+    // 메뉴의 카테고리 번호. 남녀 모두 맨투맨/후드 목록이 없다.
+    queries: {
+      M: {
+        outer: [1791015, 1150001, 2211472, 2130125],
+        knit: [2163881],
+        tee: [2176380, 1964507],
+        shirt: [2164385],
+        pants: [2164384, 2163890],
+      },
+      W: {
+        outer: [2088777, 2163376, 2225484],
+        knit: [911189],
+        tee: [2163898],
+        shirt: [1739723],
+        pants: [2029027],
+      },
+    },
+  },
+  pottery: {
+    group: "premium",
+    logo: "logos/pottery.svg",
+    name: "포터리",
+    home: "https://www.kolonmall.com/Brands/pottery",
+    hasSoldOut: true,
+    // 코오롱몰 브랜드관의 목록 경로. 남성관(pottery)과 여성관(potterywomen)이 따로 있다.
+    // 니트·맨투맨·바지만 따로 모은 목록이 없는 곳은 섞인 목록에서 이름으로 고른다.
+    queries: {
+      M: {
+        outer: [pottery(268)],
+        knit: [pottery(272)],
+        sweat: [{ list: pottery(274), namePattern: POTTERY_SWEAT }],
+        tee: [{ list: pottery(274), namePattern: "T-?shirt" }],
+        shirt: [pottery(273)],
+        pants: [pottery(270)],
+      },
+      W: {
+        outer: [potteryWomen(344)],
+        knit: [potteryWomen(350), { list: potteryWomen(345), namePattern: "Knit" }],
+        sweat: [{ list: potteryWomen(345), namePattern: POTTERY_SWEAT }],
+        tee: [potteryWomen(352)],
+        shirt: [potteryWomen(351)],
+        pants: [{ list: potteryWomen(346), namePattern: "Pants|Trouser|Denim|Jean|Slacks|Shorts" }],
       },
     },
   },
