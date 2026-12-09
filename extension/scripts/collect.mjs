@@ -3,6 +3,11 @@
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { collectSlots } from "../src/snapshot.js";
+import { asBrowser } from "./browser-headers.mjs";
+
+// 수집 코드는 확장 프로그램과 함께 쓰므로, 여기서만 요청에 브라우저 머리말을 더한다.
+const plainFetch = globalThis.fetch;
+globalThis.fetch = (url, init) => plainFetch(url, asBrowser(url, init));
 
 const outFile = process.argv[2] ?? fileURLToPath(new URL("../data.json", import.meta.url));
 
