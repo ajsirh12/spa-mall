@@ -97,7 +97,11 @@ export function priceChange(wish) {
 export function productLink(product, onPhone) {
   if (!onPhone || product.brand !== "musinsa") return product.url;
   const inApp = `musinsaad://web?link=${encodeURIComponent(product.url)}`;
-  const query = new URLSearchParams({ pid: "internal", is_retargeting: "true", af_dp: inApp, deep_link_value: inApp, af_force_deeplink: "true" });
+  // af_android_url, af_ios_url은 앱이 없을 때 스토어 대신 갈 곳이다.
+  const query = new URLSearchParams({
+    pid: "internal", is_retargeting: "true", af_dp: inApp, deep_link_value: inApp, af_force_deeplink: "true",
+    af_android_url: product.url, af_ios_url: product.url,
+  });
   return `https://musinsa.onelink.me/ANAQ?${query}`;
 }
 

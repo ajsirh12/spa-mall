@@ -131,6 +131,13 @@ test("폰에서는 무신사 상품 주소를 앱이 열리는 주소로 바꾼�
   assert.equal(link.searchParams.get("af_force_deeplink"), "true");
 });
 
+test("무신사 앱이 없는 폰에서는 스토어 대신 상품 웹 페이지로 가게 한다", () => {
+  const url = "https://www.musinsa.com/products/7515780";
+  const link = new URL(productLink({ brand: "musinsa", url }, true));
+  assert.equal(link.searchParams.get("af_android_url"), url);
+  assert.equal(link.searchParams.get("af_ios_url"), url);
+});
+
 test("PC이거나 다른 브랜드면 상품 주소를 그대로 쓴다", () => {
   const musinsa = { brand: "musinsa", url: "https://www.musinsa.com/products/7515780" };
   const zara = { brand: "zara", url: "https://www.zara.com/kr/ko/p1.html" };
