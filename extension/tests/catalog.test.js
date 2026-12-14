@@ -134,7 +134,7 @@ test("안드로이드에서는 무신사 상품을 앱을 직접 여는 주소�
 
 test("아이폰에서는 무신사 상품을 앱 연결 주소로 바꾸고, 앱이 없으면 웹 페이지로 가게 한다", () => {
   const link = new URL(productLink(MUSINSA, "ios"));
-  assert.equal(link.origin, "https://musinsa.onelink.me");
+  assert.equal(link.origin + link.pathname, "https://musinsa.onelink.me/PvkC/");
   assert.equal(link.searchParams.get("af_dp"), "musinsaad://web?link=https%3A%2F%2Fwww.musinsa.com%2Fproducts%2F7515780");
   assert.equal(link.searchParams.get("deep_link_value"), link.searchParams.get("af_dp"));
   assert.equal(link.searchParams.get("af_ios_url"), MUSINSA.url);

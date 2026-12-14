@@ -102,12 +102,11 @@ export function productLink(product, phone) {
   if (phone === "android") {
     return `intent://web?link=${web}#Intent;scheme=musinsaad;package=com.musinsa.store;S.browser_fallback_url=${web};end`;
   }
-  // 아이폰은 무신사 사이트의 "앱으로 이동" 단추가 쓰는 주소로 연다.
+  // 아이폰은 무신사가 앱으로 바로 열도록 등록해 둔 주소(/PvkC/)여야 묻지 않고 앱이 열린다.
+  // 무신사 사이트의 "앱으로 이동" 단추가 쓰는 /ANAQ는 등록되어 있지 않아 한 번 묻는다(2026-12-14 아이폰에서 확인).
   const inApp = `musinsaad://web?link=${web}`;
-  const query = new URLSearchParams({
-    pid: "internal", is_retargeting: "true", af_dp: inApp, deep_link_value: inApp, af_force_deeplink: "true", af_ios_url: product.url,
-  });
-  return `https://musinsa.onelink.me/ANAQ?${query}`;
+  const query = new URLSearchParams({ pid: "internal", is_retargeting: "true", af_dp: inApp, deep_link_value: inApp, af_ios_url: product.url });
+  return `https://musinsa.onelink.me/PvkC/?${query}`;
 }
 
 /**
