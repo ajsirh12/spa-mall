@@ -89,6 +89,19 @@ export function priceChange(wish) {
 }
 
 /**
+ * 상품을 누르면 열 주소. 무신사는 상품 주소가 앱과 연결되어 있지 않아, 폰에서는 무신사 사이트의 "앱으로 이동" 단추가 쓰는 주소로 바꾼다.
+ * @param {{ brand: string, url: string }} product
+ * @param {boolean} onPhone
+ * @returns {string}
+ */
+export function productLink(product, onPhone) {
+  if (!onPhone || product.brand !== "musinsa") return product.url;
+  const inApp = `musinsaad://web?link=${encodeURIComponent(product.url)}`;
+  const query = new URLSearchParams({ pid: "internal", is_retargeting: "true", af_dp: inApp, deep_link_value: inApp, af_force_deeplink: "true" });
+  return `https://musinsa.onelink.me/ANAQ?${query}`;
+}
+
+/**
  * 묶음 버튼 중 지금 선택과 딱 맞는 것을 찾는다.
  * @param {string[]} hiddenBrands 끈 브랜드
  * @param {Array<{ key: string, group: string }>} brands

@@ -1,5 +1,5 @@
 import { BRANDS, BRAND_GROUPS, BRAND_KEYS, CATEGORIES, GENDERS, hasList } from "./src/brands.js";
-import { flattenCategory, filterProducts, sortProducts, countByBrand, groupWishlist, priceChange, brandPreset, hiddenForPreset } from "./src/catalog.js";
+import { flattenCategory, filterProducts, sortProducts, countByBrand, groupWishlist, priceChange, productLink, brandPreset, hiddenForPreset } from "./src/catalog.js";
 import { discountPercent } from "./src/parse.js";
 import { findSimilar } from "./src/similar.js";
 import { slotKey, markMissingWishes } from "./src/slots.js";
@@ -34,6 +34,7 @@ const brandDot = (key) => `<span class="dot" style="--c:var(--b-${key})"></span>
 const ESCAPES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 const esc = (text) => String(text ?? "").replace(/[&<>"']/g, (ch) => ESCAPES[ch]);
 const safeUrl = (url) => (/^https:\/\//.test(url ?? "") ? esc(url) : "#");
+const ON_PHONE = /Android|iPhone|iPad/.test(navigator.userAgent);
 
 // 백그라운드가 응답하지 못해도 이미 저장된 상품은 볼 수 있어야 한다.
 function askBackground(message) {
@@ -126,7 +127,7 @@ function cardHtml(p) {
         <button type="button" class="heart" data-wish="${esc(p.id)}" aria-pressed="${wished}" aria-label="${esc(p.name)} 찜하기">${wished ? "♥" : "♡"}</button>
       </div>
       <div class="brand">${brandDot(p.brand)}${BRANDS[p.brand].name}</div>
-      <p class="name"><a href="${safeUrl(p.url)}" target="_blank" rel="noopener noreferrer">${esc(p.name)}</a></p>
+      <p class="name"><a href="${safeUrl(productLink(p, ON_PHONE))}" target="_blank" rel="noopener noreferrer">${esc(p.name)}</a></p>
       <div class="price"><b>${won(p.price)}${p.priceVaries ? "~" : ""}</b>${percent > 0 ? `<s>${won(p.originalPrice)}</s>` : ""}${p.colorCount > 1 ? `<span class="colors">${p.colorCount}색</span>` : ""}</div>
       ${p.soldOut ? `<div class="out">품절</div>` : ""}
     </li>`;
@@ -188,7 +189,7 @@ function priceChangeHtml(item) {
 function wishRowHtml(item) {
   return `<div class="wrow">
     ${item.imageUrl ? `<img class="wrow__img" src="${safeUrl(item.imageUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ""}
-    <a href="${safeUrl(item.url)}" target="_blank" rel="noopener noreferrer">${esc(item.name)}</a>
+    <a href="${safeUrl(productLink(item, ON_PHONE))}" target="_blank" rel="noopener noreferrer">${esc(item.name)}</a>
     ${item.missing ? `<span class="gone">판매 종료 추정</span>` : ""}
     <span class="won">${won(item.price)}${priceChangeHtml(item)}</span>
     <button type="button" data-unwish="${esc(item.id)}" aria-label="${esc(item.name)} 찜 해제">×</button>

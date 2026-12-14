@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { flattenCategory, filterProducts, sortProducts, countByBrand, groupWishlist, priceChange, brandPreset, hiddenForPreset } from "../src/catalog.js";
+import { flattenCategory, filterProducts, sortProducts, countByBrand, groupWishlist, priceChange, brandPreset, hiddenForPreset, productLink } from "../src/catalog.js";
 
 const p = (over) => ({
   id: "uniqlo:1", brand: "uniqlo", name: "니트", price: 30000, originalPrice: null, onSale: false,
@@ -121,4 +121,19 @@ test("priceChange는 찜했을 때보다 내렸으면 음수, 올랐으면 양�
 test("priceChange는 가격이 그대로이거나 찜했을 때 가격을 모르면 null을 돌려준다", () => {
   assert.equal(priceChange(p({ price: 30000, wishedPrice: 30000 })), null);
   assert.equal(priceChange(p({ price: 30000 })), null);
+});
+
+test("폰에서는 무신사 상품 주소를 앱이 열리는 주소로 바꾼다", () => {
+  const link = new URL(productLink({ brand: "musinsa", url: "https://www.musinsa.com/products/7515780" }, true));
+  assert.equal(link.origin, "https://musinsa.onelink.me");
+  assert.equal(link.searchParams.get("af_dp"), "musinsaad://web?link=https%3A%2F%2Fwww.musinsa.com%2Fproducts%2F7515780");
+  assert.equal(link.searchParams.get("deep_link_value"), link.searchParams.get("af_dp"));
+  assert.equal(link.searchParams.get("af_force_deeplink"), "true");
+});
+
+test("PC이거나 다른 브랜드면 상품 주소를 그대로 쓴다", () => {
+  const musinsa = { brand: "musinsa", url: "https://www.musinsa.com/products/7515780" };
+  const zara = { brand: "zara", url: "https://www.zara.com/kr/ko/p1.html" };
+  assert.equal(productLink(musinsa, false), musinsa.url);
+  assert.equal(productLink(zara, true), zara.url);
 });
