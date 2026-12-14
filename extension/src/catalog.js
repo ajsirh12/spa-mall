@@ -89,18 +89,23 @@ export function priceChange(wish) {
 }
 
 /**
- * 상품을 누르면 열 주소. 무신사는 상품 주소가 앱과 연결되어 있지 않아, 폰에서는 무신사 사이트의 "앱으로 이동" 단추가 쓰는 주소로 바꾼다.
+ * 상품을 누르면 열 주소. 무신사는 상품 주소가 앱과 연결되어 있지 않아, 폰에서는 앱을 여는 주소로 바꾼다.
+ * 앱이 없으면 두 경우 모두 상품 웹 페이지로 간다.
  * @param {{ brand: string, url: string }} product
- * @param {boolean} onPhone
+ * @param {"android" | "ios" | null} phone
  * @returns {string}
  */
-export function productLink(product, onPhone) {
-  if (!onPhone || product.brand !== "musinsa") return product.url;
-  const inApp = `musinsaad://web?link=${encodeURIComponent(product.url)}`;
-  // af_android_url, af_ios_url은 앱이 없을 때 스토어 대신 갈 곳이다.
+export function productLink(product, phone) {
+  if (!phone || product.brand !== "musinsa") return product.url;
+  const web = encodeURIComponent(product.url);
+  // 안드로이드는 앱을 직접 부른다. 무신사의 앱 연결 주소를 거치면 브라우저가 앱으로 이동할지 한 번 더 묻는다.
+  if (phone === "android") {
+    return `intent://web?link=${web}#Intent;scheme=musinsaad;package=com.musinsa.store;S.browser_fallback_url=${web};end`;
+  }
+  // 아이폰은 무신사 사이트의 "앱으로 이동" 단추가 쓰는 주소로 연다.
+  const inApp = `musinsaad://web?link=${web}`;
   const query = new URLSearchParams({
-    pid: "internal", is_retargeting: "true", af_dp: inApp, deep_link_value: inApp, af_force_deeplink: "true",
-    af_android_url: product.url, af_ios_url: product.url,
+    pid: "internal", is_retargeting: "true", af_dp: inApp, deep_link_value: inApp, af_force_deeplink: "true", af_ios_url: product.url,
   });
   return `https://musinsa.onelink.me/ANAQ?${query}`;
 }

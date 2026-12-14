@@ -123,24 +123,26 @@ test("priceChange는 가격이 그대로이거나 찜했을 때 가격을 모르
   assert.equal(priceChange(p({ price: 30000 })), null);
 });
 
-test("폰에서는 무신사 상품 주소를 앱이 열리는 주소로 바꾼다", () => {
-  const link = new URL(productLink({ brand: "musinsa", url: "https://www.musinsa.com/products/7515780" }, true));
+const MUSINSA = { brand: "musinsa", url: "https://www.musinsa.com/products/7515780" };
+
+test("안드로이드에서는 무신사 상품을 앱을 직접 여는 주소로 바꾸고, 앱이 없으면 웹 페이지로 가게 한다", () => {
+  assert.equal(
+    productLink(MUSINSA, "android"),
+    "intent://web?link=https%3A%2F%2Fwww.musinsa.com%2Fproducts%2F7515780#Intent;scheme=musinsaad;package=com.musinsa.store;S.browser_fallback_url=https%3A%2F%2Fwww.musinsa.com%2Fproducts%2F7515780;end",
+  );
+});
+
+test("아이폰에서는 무신사 상품을 앱 연결 주소로 바꾸고, 앱이 없으면 웹 페이지로 가게 한다", () => {
+  const link = new URL(productLink(MUSINSA, "ios"));
   assert.equal(link.origin, "https://musinsa.onelink.me");
   assert.equal(link.searchParams.get("af_dp"), "musinsaad://web?link=https%3A%2F%2Fwww.musinsa.com%2Fproducts%2F7515780");
   assert.equal(link.searchParams.get("deep_link_value"), link.searchParams.get("af_dp"));
-  assert.equal(link.searchParams.get("af_force_deeplink"), "true");
-});
-
-test("무신사 앱이 없는 폰에서는 스토어 대신 상품 웹 페이지로 가게 한다", () => {
-  const url = "https://www.musinsa.com/products/7515780";
-  const link = new URL(productLink({ brand: "musinsa", url }, true));
-  assert.equal(link.searchParams.get("af_android_url"), url);
-  assert.equal(link.searchParams.get("af_ios_url"), url);
+  assert.equal(link.searchParams.get("af_ios_url"), MUSINSA.url);
 });
 
 test("PC이거나 다른 브랜드면 상품 주소를 그대로 쓴다", () => {
-  const musinsa = { brand: "musinsa", url: "https://www.musinsa.com/products/7515780" };
   const zara = { brand: "zara", url: "https://www.zara.com/kr/ko/p1.html" };
-  assert.equal(productLink(musinsa, false), musinsa.url);
-  assert.equal(productLink(zara, true), zara.url);
+  assert.equal(productLink(MUSINSA, null), MUSINSA.url);
+  assert.equal(productLink(zara, "android"), zara.url);
+  assert.equal(productLink(zara, "ios"), zara.url);
 });
