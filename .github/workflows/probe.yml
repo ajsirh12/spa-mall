@@ -1,0 +1,18 @@
+# GitHub 서버에서 403을 받을 때의 응답을 자세히 보는 시험. Actions 화면에서 직접 실행한다. 원인을 찾은 뒤에는 지워도 된다.
+name: 403 로그 확인
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node .github/probe.mjs
