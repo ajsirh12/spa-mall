@@ -8,6 +8,7 @@ import { extractKolonProducts, flattenMassimoDutti } from "./extract.js";
  * @param {object | number | Array<string | number>} query 유니클로는 { genderIds, classIds, categoryIds? },
  *   스파오는 카테고리 번호, 탑텐·자라·H&M·무신사는 카테고리 코드 목록(여러 목록을 합쳐 한 카테고리로 본다),
  *   COS·아르켓은 사이트의 목록 경로("/men/knitwear") 목록, 마시모두띠는 카테고리 번호 목록,
+ *   자라는 세일 목록을 { sale: 번호 }로 섞어 적는다(세일이 끝나 없어져도 실패로 보지 않는다),
  *   포터리는 코오롱몰 목록 경로 또는 { list, namePattern }(이름이 맞는 상품만 고른다) 목록
  * @param {string} [origin] "/"로 시작하는 사이트 안 주소 앞에 붙일 출처
  * @returns {Promise<{ ok: true, items: object[] } | { ok: false, error: string }>}
@@ -24,7 +25,7 @@ export async function fetchBrandItems(brand, query, origin = "") {
     // 사이트 안 주소는 사이트가 직접 부를 때처럼 쿠키를 함께 보낸다.
     const sameSite = url.startsWith("/");
     const response = await fetch(sameSite ? `${origin}${url}` : url, sameSite ? { ...init, credentials: "include" } : init);
-    if (!response.ok) throw new Error(`사이트가 ${response.status} 응답을 돌려주었습니다`);
+    if (!response.ok) throw Object.assign(new Error(`사이트가 ${response.status} 응답을 돌려주었습니다`), { status: response.status });
     return response;
   };
   const getJson = async (url, init) => (await get(url, init)).json();
@@ -107,7 +108,11 @@ export async function fetchBrandItems(brand, query, origin = "") {
     },
     // 자라는 카테고리 전체를 한 번에 준다.
     zara: async (target) => {
-      const json = await getJson(`/kr/ko/category/${target}/products?ajax=true`, { headers: { accept: "application/json" } });
+      const json = await getJson(`/kr/ko/category/${target.sale ?? target}/products?ajax=true`, { headers: { accept: "application/json" } }).catch((error) => {
+        // 세일 기간이 아니면 세일 목록이 없을 수 있다. 일반 목록이 없는 것은 실패다.
+        if (target.sale && error.status === 404) return {};
+        throw error;
+      });
       const items = (json.productGroups ?? [])
         .flatMap((group) => group.elements ?? [])
         .flatMap((element) => element.commercialComponents ?? [])

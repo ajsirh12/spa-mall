@@ -179,3 +179,32 @@ test("마시모두띠 상세 응답에 상품 목록이 없으면 일부만 받�
 
   assert.deepEqual(result, { ok: false, error: "상품 상세를 받지 못했습니다: 7" });
 });
+
+// 주소에 든 카테고리 번호로 응답을 고른다. 숫자를 주면 그 상태 코드로 실패한다.
+function stubZara(byCategory) {
+  globalThis.fetch = async (url) => {
+    const answer = byCategory[url.match(/category\/(\d+)\//)[1]];
+    if (typeof answer === "number") return { ok: false, status: answer };
+    return { ok: true, json: async () => ({ productGroups: [{ elements: [{ commercialComponents: answer }] }] }) };
+  };
+}
+const zaraProduct = (id) => ({ type: "Product", id });
+
+test("자라는 일반 목록과 세일 목록을 합친다", async () => {
+  stubZara({ 10: [zaraProduct(1)], 20: [zaraProduct(2)] });
+  const result = await fetchBrandItems("zara", [10, { sale: 20 }], "https://www.zara.com");
+  assert.deepEqual(result.items?.map((item) => item.id), [1, 2]);
+});
+
+test("자라 세일이 끝나 세일 목록이 없어져도 일반 목록은 받는다", async () => {
+  stubZara({ 10: [zaraProduct(1)], 20: 404 });
+  const result = await fetchBrandItems("zara", [10, { sale: 20 }], "https://www.zara.com");
+  assert.deepEqual(result.items?.map((item) => item.id), [1]);
+});
+
+test("자라 세일 목록이 막히거나 일반 목록이 없어지면 실패로 알린다", async () => {
+  stubZara({ 10: [zaraProduct(1)], 20: 403 });
+  assert.match((await fetchBrandItems("zara", [10, { sale: 20 }], "https://www.zara.com")).error, /403/);
+  stubZara({ 10: 404, 20: [zaraProduct(2)] });
+  assert.match((await fetchBrandItems("zara", [10, { sale: 20 }], "https://www.zara.com")).error, /404/);
+});
