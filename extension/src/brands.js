@@ -30,6 +30,9 @@ const MUSINSA_WOMEN = "musinsastandardwoman";
 // 남성 바지는 2,000개가 넘어 한 목록으로 다 받지 못하므로 하위 분류로 나눈다.
 const MUSINSA_PANTS = ["003002", "003004", "003008", "003007", "003006", "003009"];
 
+// H&M 세일 전체 목록에서 한 종류만 고른다. 재킷처럼 세일 하위 목록이 따로 없는 종류에 쓴다.
+const hmSale = (section, type) => `/${section}/sale/view-all&facets=productTypes:${encodeURIComponent(type)}`;
+
 const pottery = (number) => `pottery/List/133020000${number}`;
 const potteryWomen = (number) => `potterywomen/List/133020000${number}`;
 const POTTERY_SWEAT = "Sweat|Hood";
@@ -134,23 +137,23 @@ export const BRANDS = {
     name: "H&M",
     home: "https://www2.hm.com/ko_kr/index.html",
     hasSoldOut: true,
-    // 목록 페이지 경로(pageId)
+    // 목록 페이지 경로(pageId). 할인 상품은 일반 목록에 없고 세일 목록에만 있어 둘 다 받는다(2026-12-17 확인).
     queries: {
       M: {
-        outer: ["/men/shop-by-product/jackets-and-coats", "/men/shop-by-product/blazers-and-suits"],
-        knit: ["/men/shop-by-product/cardigans-and-jumpers"],
-        sweat: ["/men/shop-by-product/hoodies-and-sweatshirts"],
-        tee: ["/men/shop-by-product/t-shirts-and-tanks"],
-        shirt: ["/men/shop-by-product/shirts"],
-        pants: ["/men/shop-by-product/trousers", "/men/shop-by-product/jeans"],
+        outer: ["/men/shop-by-product/jackets-and-coats", "/men/shop-by-product/blazers-and-suits", "/men/sale/blazers-suits", hmSale("men", "재킷"), hmSale("men", "코트")],
+        knit: ["/men/shop-by-product/cardigans-and-jumpers", "/men/sale/cardigans-jumpers"],
+        sweat: ["/men/shop-by-product/hoodies-and-sweatshirts", "/men/sale/sweatshirts-hoodies"],
+        tee: ["/men/shop-by-product/t-shirts-and-tanks", "/men/sale/tops-tshirts"],
+        shirt: ["/men/shop-by-product/shirts", "/men/sale/shirts"],
+        pants: ["/men/shop-by-product/trousers", "/men/shop-by-product/jeans", "/men/sale/trousers", "/men/sale/jeans"],
       },
       W: {
-        outer: ["/ladies/shop-by-product/jackets-and-coats", "/ladies/shop-by-product/blazers-and-waistcoats"],
-        knit: ["/ladies/shop-by-product/cardigans-and-jumpers"],
-        sweat: ["/ladies/shop-by-product/hoodies-sweatshirts"],
-        tee: ["/ladies/shop-by-product/tops/t-shirts"],
-        shirt: ["/ladies/shop-by-product/shirts-and-blouses"],
-        pants: ["/ladies/shop-by-product/trousers", "/ladies/shop-by-product/jeans"],
+        outer: ["/ladies/shop-by-product/jackets-and-coats", "/ladies/shop-by-product/blazers-and-waistcoats", "/ladies/sale/blazers-waistcoats", hmSale("ladies", "재킷"), hmSale("ladies", "코트")],
+        knit: ["/ladies/shop-by-product/cardigans-and-jumpers", "/ladies/sale/cardigans-jumpers"],
+        sweat: ["/ladies/shop-by-product/hoodies-sweatshirts", "/ladies/sale/sweatshirts-hoodies"],
+        tee: ["/ladies/shop-by-product/tops/t-shirts", hmSale("ladies", "티셔츠")],
+        shirt: ["/ladies/shop-by-product/shirts-and-blouses", "/ladies/sale/shirts-blouses"],
+        pants: ["/ladies/shop-by-product/trousers", "/ladies/shop-by-product/jeans", "/ladies/sale/trousers-leggings", "/ladies/sale/jeans"],
       },
     },
   },
@@ -240,20 +243,21 @@ export const BRANDS = {
     home: "https://www.massimodutti.com/kr/",
     hasSoldOut: true,
     // 메뉴의 카테고리 번호. 남녀 모두 맨투맨/후드 목록이 없다.
+    // 자라처럼 할인 상품은 세일 메뉴의 목록에만 있다(2026-12-17 확인).
     queries: {
       M: {
-        outer: [1791015, 1150001, 2211472, 2130125],
-        knit: [2163881],
-        tee: [2176380, 1964507],
-        shirt: [2164385],
-        pants: [2164384, 2163890],
+        outer: [1791015, 2211472, 1976067, { sale: 1887063 }, { sale: 2188441 }],
+        knit: [2163881, { sale: 2187944 }],
+        tee: [2309649, { sale: 1748196 }, { sale: 2188438 }],
+        shirt: [2164385, { sale: 2187942 }],
+        pants: [2164384, 2163890, { sale: 2188440 }, { sale: 1823621 }],
       },
       W: {
-        outer: [2088777, 2163376, 2225484],
-        knit: [911189],
-        tee: [2163898],
-        shirt: [1739723],
-        pants: [2029027],
+        outer: [2088777, 2163376, 2225484, { sale: 2247522 }, { sale: 2092773 }],
+        knit: [911189, { sale: 1736940 }],
+        tee: [2163898, { sale: 2130828 }],
+        shirt: [1739723, { sale: 2211465 }],
+        pants: [2029027, { sale: 2187945 }, { sale: 1736771 }],
       },
     },
   },

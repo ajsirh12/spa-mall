@@ -208,3 +208,24 @@ test("자라 세일 목록이 막히거나 일반 목록이 없어지면 실패�
   stubZara({ 10: 404, 20: [zaraProduct(2)] });
   assert.match((await fetchBrandItems("zara", [10, { sale: 20 }], "https://www.zara.com")).error, /404/);
 });
+
+// 마시모두띠는 카테고리의 상품 번호를 받은 뒤 상세를 따로 받는다.
+function stubMassimoDutti(byCategory) {
+  globalThis.fetch = async (url) => {
+    const category = url.match(/category\/(\d+)\/product/)?.[1];
+    if (!category) return { ok: true, json: async () => ({ products: [] }) };
+    const answer = byCategory[category];
+    if (typeof answer === "number") return { ok: false, status: answer };
+    return { ok: true, json: async () => ({ productIds: answer }) };
+  };
+}
+
+test("마시모두띠 세일 목록은 없어져도 되지만, 막히거나 일반 목록이 없어지면 실패로 알린다", async () => {
+  const run = () => fetchBrandItems("massimodutti", [10, { sale: 20 }], "https://www.massimodutti.com");
+  stubMassimoDutti({ 10: [1], 20: 404 });
+  assert.equal((await run()).ok, true);
+  stubMassimoDutti({ 10: [1], 20: 403 });
+  assert.match((await run()).error, /403/);
+  stubMassimoDutti({ 10: 404, 20: [1] });
+  assert.match((await run()).error, /404/);
+});

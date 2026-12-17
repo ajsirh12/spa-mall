@@ -8,7 +8,7 @@ import { extractKolonProducts, flattenMassimoDutti } from "./extract.js";
  * @param {object | number | Array<string | number>} query 유니클로는 { genderIds, classIds, categoryIds? },
  *   스파오는 카테고리 번호, 탑텐·자라·H&M·무신사는 카테고리 코드 목록(여러 목록을 합쳐 한 카테고리로 본다),
  *   COS·아르켓은 사이트의 목록 경로("/men/knitwear") 목록, 마시모두띠는 카테고리 번호 목록,
- *   자라는 세일 목록을 { sale: 번호 }로 섞어 적는다(세일이 끝나 없어져도 실패로 보지 않는다),
+ *   자라와 마시모두띠는 세일 목록을 { sale: 번호 }로 섞어 적는다(세일이 끝나 없어져도 실패로 보지 않는다),
  *   포터리는 코오롱몰 목록 경로 또는 { list, namePattern }(이름이 맞는 상품만 고른다) 목록
  * @param {string} [origin] "/"로 시작하는 사이트 안 주소 앞에 붙일 출처
  * @returns {Promise<{ ok: true, items: object[] } | { ok: false, error: string }>}
@@ -29,6 +29,12 @@ export async function fetchBrandItems(brand, query, origin = "") {
     return response;
   };
   const getJson = async (url, init) => (await get(url, init)).json();
+
+  // 세일 기간이 아니면 세일 목록({ sale: 번호 })이 없을 수 있다. 일반 목록이 없는 것은 실패다.
+  const emptyIfSaleEnded = (target, empty) => (error) => {
+    if (target.sale && error.status === 404) return empty;
+    throw error;
+  };
 
   // COS와 아르켓이 함께 쓰는 플랫폼. 목록 경로로 카테고리 번호를 찾고, 그 번호를 next로 넘겨 다음 쪽에서 다시 쓴다.
   const GB_API = "/ko-kr/pub/ncp/gb/v1/dp/gbModule";
@@ -53,13 +59,16 @@ export async function fetchBrandItems(brand, query, origin = "") {
   const MD_BATCH = 30; // 상세 응답이 상품 하나에 100KB를 넘는다
   const massimodutti = async (target, _offset, _page, next) => {
     const init = { headers: { accept: "application/json" } };
-    const ids = next ?? (await getJson(`${MD_API}/category/${target}/product?languageId=-9&appId=1&showProducts=false`, init)).productIds;
-    if (!Array.isArray(ids)) throw new Error(`상품 번호 목록을 받지 못했습니다: ${target}`);
+    const category = target.sale ?? target;
+    const listIds = () => getJson(`${MD_API}/category/${category}/product?languageId=-9&appId=1&showProducts=false`, init)
+      .catch(emptyIfSaleEnded(target, { productIds: [] }));
+    const ids = next ?? (await listIds()).productIds;
+    if (!Array.isArray(ids)) throw new Error(`상품 번호 목록을 받지 못했습니다: ${category}`);
     const batch = ids.slice(0, MD_BATCH);
     const rest = ids.slice(MD_BATCH);
     if (batch.length === 0) return { items: [], done: true };
     const json = await getJson(`${MD_API}/productsArray?languageId=-9&appId=1&productIds=${batch.join("%2C")}`, init);
-    if (!Array.isArray(json.products)) throw new Error(`상품 상세를 받지 못했습니다: ${target}`);
+    if (!Array.isArray(json.products)) throw new Error(`상품 상세를 받지 못했습니다: ${category}`);
     return { items: json.products.flatMap(flattenMassimoDutti), done: rest.length === 0, next: rest, received: batch.length };
   };
 
@@ -108,11 +117,8 @@ export async function fetchBrandItems(brand, query, origin = "") {
     },
     // 자라는 카테고리 전체를 한 번에 준다.
     zara: async (target) => {
-      const json = await getJson(`/kr/ko/category/${target.sale ?? target}/products?ajax=true`, { headers: { accept: "application/json" } }).catch((error) => {
-        // 세일 기간이 아니면 세일 목록이 없을 수 있다. 일반 목록이 없는 것은 실패다.
-        if (target.sale && error.status === 404) return {};
-        throw error;
-      });
+      const json = await getJson(`/kr/ko/category/${target.sale ?? target}/products?ajax=true`, { headers: { accept: "application/json" } })
+        .catch(emptyIfSaleEnded(target, { productGroups: [] }));
       const items = (json.productGroups ?? [])
         .flatMap((group) => group.elements ?? [])
         .flatMap((element) => element.commercialComponents ?? [])
