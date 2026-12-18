@@ -4,6 +4,7 @@ import { discountPercent } from "./src/parse.js";
 import { findSimilar } from "./src/similar.js";
 import { slotKey, markMissingWishes } from "./src/slots.js";
 import { loadAll, saveWishes, savePrefs } from "./src/store.js";
+import { shareLink, readShareLink, addShared } from "./src/share.js";
 
 const DEFAULT_PREFS = {
   gender: "all", category: "knit", hiddenBrands: [], sort: "low",
@@ -11,6 +12,8 @@ const DEFAULT_PREFS = {
 };
 // 확장 프로그램이 아닌 일반 웹 페이지로 열면 수집은 못 하고, 미리 수집해 둔 결과만 본다.
 const IN_EXTENSION = Boolean(globalThis.chrome?.runtime?.id);
+// 찜 공유 링크는 PC 확장 프로그램에서 만들어도 휴대폰에서 열리도록 언제나 웹 페이지 주소로 만든다.
+const PAGES_URL = "https://ajsirh12.github.io/spa-mall/";
 // 켠 브랜드를 저장하던 때에 있던 브랜드들
 const LEGACY_BRANDS = ["uniqlo", "spao", "topten", "zara", "hm", "musinsa"];
 const GENDER_LABELS = { M: "남성", W: "여성", U: "공용" };
@@ -203,9 +206,10 @@ function renderWish() {
   const { groups, total } = groupWishlist(items, BRAND_KEYS);
   const head = `<h2>찜한 상품 <span>${items.length}개</span><button type="button" class="wish__close" data-close>닫기</button></h2>`;
   $("wishCount").textContent = items.length;
+  const tools = `<div class="wish__tools">${items.length ? `<button type="button" data-share>공유 링크</button>` : ""}<button type="button" data-import>링크로 가져오기</button></div>`;
   $("wishOpen").classList.toggle("fab--down", items.some((item) => (priceChange(item)?.diff ?? 0) < 0));
   if (!items.length) {
-    $("wish").innerHTML = `${head}<p class="wish__hint">상품의 ♡를 누르면 여기에 브랜드별로 모입니다. 결제는 각 브랜드 사이트에서 합니다.</p>`;
+    $("wish").innerHTML = `${head}${tools}<p class="wish__hint">상품의 ♡를 누르면 여기에 브랜드별로 모입니다. 결제는 각 브랜드 사이트에서 합니다.</p>`;
     return;
   }
   const body = groups.map(({ brand, items: groupItems, subtotal }) => `
@@ -214,7 +218,7 @@ function renderWish() {
       ${groupItems.map(wishRowHtml).join("")}
       <a href="${BRANDS[brand].home}" target="_blank" rel="noopener noreferrer">${BRANDS[brand].name} 사이트로 가기 →</a>
     </div>`).join("");
-  $("wish").innerHTML = `${head}${body}<div class="wish__total"><span>합계</span><span>${won(total)}</span></div>`;
+  $("wish").innerHTML = `${head}${tools}${body}<div class="wish__total"><span>합계</span><span>${won(total)}</span></div>`;
 }
 
 function renderSync() {
@@ -272,6 +276,58 @@ function toggleWish(id) {
   renderHearts(); renderWish();
 }
 
+// 휴대폰에서는 공유 창(카카오톡·메모 등)을 띄우고, PC에서는 링크를 복사한다.
+async function shareWishes() {
+  const url = shareLink(state.wishes, IN_EXTENSION ? PAGES_URL : `${location.origin}${location.pathname}`);
+  try {
+    if (PHONE && navigator.share) {
+      await navigator.share({ title: "찜한 상품", url });
+    } else {
+      await navigator.clipboard.writeText(url);
+      alert("찜 공유 링크를 복사했습니다. 다른 기기나 사람에게 보내 주세요.");
+    }
+  } catch (error) {
+    // 공유 창을 그냥 닫은 것은 실패가 아니다.
+    if (error?.name !== "AbortError") alert(`공유하지 못했습니다: ${error instanceof Error ? error.message : error}`);
+  }
+}
+
+// 이미 찜한 상품은 그대로 두고 새 상품만 더한다. 지운 찜이 다른 기기에서 되살아날 수 있는 대신 내 찜을 잃지 않는다.
+// 가져왔으면 true. 수집 결과를 못 읽어 상품을 찾을 수 없을 때는 false를 돌려 링크를 남겨 둔다.
+function importShared(entries) {
+  if (!entries) {
+    alert("찜 공유 링크가 아니거나 링크가 잘렸습니다. 링크 전체를 붙여넣어 주세요.");
+    return true;
+  }
+  if (!Object.keys(state.slots).length) {
+    alert("수집 결과를 불러오지 못해 찜을 가져올 수 없습니다. 잠시 뒤 다시 열어 주세요.");
+    return false;
+  }
+  const result = addShared(state.wishes, entries, state.slots);
+  const note = result.skipped ? `\n판매가 끝났거나 찾을 수 없는 ${result.skipped}개는 뺍니다.` : "";
+  if (!result.added) {
+    alert(`새로 추가할 상품이 없습니다.${note}`);
+    return true;
+  }
+  if (!confirm(`찜에 ${result.added}개를 추가할까요?${note}`)) return true;
+  state.wishes = result.wishes;
+  saveWishes(state.wishes);
+  renderHearts(); renderWish();
+  return true;
+}
+
+// 홈 화면에 추가한 앱이나 PC 확장 프로그램은 링크를 눌러도 열리지 않아서, 붙여넣어 가져온다.
+function importFromPaste() {
+  const text = prompt("공유받은 찜 링크를 붙여넣어 주세요");
+  if (text) importShared(readShareLink(text));
+}
+
+// 공유 링크로 웹 페이지를 열었을 때. 새로고침할 때마다 다시 묻지 않도록 다 처리한 링크는 주소에서 지운다.
+function importFromAddress() {
+  if (!location.hash.startsWith("#w=")) return;
+  if (importShared(readShareLink(location.hash))) history.replaceState(null, "", `${location.pathname}${location.search}`);
+}
+
 function priceOf(input) {
   const value = input.value === "" ? NaN : Number(input.value);
   return Number.isFinite(value) && value >= 0 ? value : null;
@@ -305,6 +361,8 @@ function bindEvents() {
     const remove = e.target.closest("[data-unwish]");
     if (remove) toggleWish(remove.dataset.unwish);
     if (e.target.closest("[data-close]")) setWishOpen(false);
+    if (e.target.closest("[data-share]")) shareWishes();
+    if (e.target.closest("[data-import]")) importFromPaste();
   });
   $("filterToggle").addEventListener("click", () => {
     const open = $("filters").classList.toggle("is-open");
@@ -341,6 +399,11 @@ async function init() {
   // 좁은 화면에서 스크롤하면 카테고리 줄만 위에 남도록, 그 윗줄의 높이를 스타일에 알려 준다.
   new ResizeObserver(([entry]) => document.documentElement.style.setProperty("--top-row", `${entry.target.offsetHeight}px`)).observe($("topRow"));
   render();
+  if (!IN_EXTENSION) {
+    importFromAddress();
+    // 열어 둔 탭의 주소창에 공유 링크를 붙여넣으면 새로 읽지 않고 # 뒤만 바뀐다.
+    addEventListener("hashchange", importFromAddress);
+  }
 }
 
 function applyStored(stored) {
